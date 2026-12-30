@@ -29,7 +29,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Upstream")
         self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
         self.send_header("Access-Control-Max-Age", "600")
 
@@ -59,7 +59,11 @@ class Handler(BaseHTTPRequestHandler):
     def _forward(self, method):
         length = int(self.headers.get("Content-Length") or 0)
         data = self.rfile.read(length) if length else None
-        req = urllib.request.Request(UPSTREAM + self.path, data=data, method=method)
+        upstream = (self.headers.get("X-Upstream") or "").strip().rstrip("/") or UPSTREAM
+        if not upstream.startswith("http://") and not upstream.startswith("https://"):
+            self._small(400, json.dumps({"error": {"message": "bad X-Upstream"}}).encode("utf-8"))
+            return
+        req = urllib.request.Request(upstream + self.path, data=data, method=method)
         for h in ("Content-Type", "Authorization", "Accept"):
             v = self.headers.get(h)
             if v:

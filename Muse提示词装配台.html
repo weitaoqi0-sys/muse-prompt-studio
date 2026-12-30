@@ -331,7 +331,13 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
       <div class="row2"><input id="aiModel" type="text" placeholder="先点右侧读取，再在下拉里选"><button class="btn" id="aiFetchModels" type="button">读取模型列表</button></div>
       <select id="aiModelSel" style="margin-top:6px" hidden></select>
     </div>
-    <div class="mfield"><label for="aiVisionModel">识图模型（可选，用于精写页「反推参考图」，需支持图片输入；留空则用上面的模型试）</label><input id="aiVisionModel" type="text" placeholder="例如支持 vision 的模型名"></div>
+    <div class="mfield"><label for="aiVisionModel">识图模型（通义千问，用于精写页「反推参考图」，需支持图片输入）</label>
+      <input id="aiVisionModel" type="text" list="visionModels" placeholder="qwen-vl-max">
+      <datalist id="visionModels"><option value="qwen-vl-max"><option value="qwen-vl-plus"><option value="qwen2.5-vl-72b-instruct"><option value="qwen2.5-vl-32b-instruct"><option value="qwen-vl-max-latest"></datalist>
+    </div>
+    <div class="mfield"><label for="aiVisionKey">识图 API Key（通义千问 / 阿里云百炼 DashScope，和上面主模型的 Key 分开填）</label><input id="aiVisionKey" type="password" placeholder="sk-...（阿里云百炼控制台创建）" autocomplete="off"></div>
+    <div class="mfield"><label for="aiVisionBase">识图接口地址（浏览器实际请求的地址；默认走本地代理）</label><input id="aiVisionBase" type="text" placeholder="http://127.0.0.1:8787"></div>
+    <div class="mfield"><label for="aiVisionUpstream">识图上游地址（走本地代理时填，代理会转发到这里；直连可留空）</label><input id="aiVisionUpstream" type="text" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1"></div>
     <div class="mfield"><label for="aiMaxTok">最大输出 tokens</label><input id="aiMaxTok" type="number" min="1000" max="32000" step="500" value="8000"></div>
     <div class="modalacts">
       <button class="btn primary" id="aiSave" type="button">保存</button>
@@ -1466,8 +1472,11 @@ renderNotebook();
 
 /* ===== 精写（AI 扩写） ===== */
 var AI_LS = 'musePromptStudio.ai.v1';
-var aiCfg = {base:'http://127.0.0.1:8787', key:'', model:'', visionModel:'', maxTok:8000};
+var aiCfg = {base:'http://127.0.0.1:8787', key:'', model:'', visionModel:'qwen-vl-max', visionKey:'', visionBase:'http://127.0.0.1:8787', visionUpstream:'https://dashscope.aliyuncs.com/compatible-mode/v1', maxTok:8000};
 try{ var aiRaw = localStorage.getItem(AI_LS); if (aiRaw) { var aiO = JSON.parse(aiRaw); for (var aiK in aiO) { if (aiK in aiCfg) aiCfg[aiK] = aiO[aiK]; } } }catch(e){}
+if (!aiCfg.visionModel) aiCfg.visionModel = 'qwen-vl-max';
+if (!aiCfg.visionBase) aiCfg.visionBase = 'http://127.0.0.1:8787';
+if (!aiCfg.visionUpstream) aiCfg.visionUpstream = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 function aiPersist(){ try{ localStorage.setItem(AI_LS, JSON.stringify(aiCfg)); }catch(e){} }
 function aiConfigured(){ return !!(aiCfg.base && aiCfg.key && aiCfg.model); }
 function refreshAiState(){
@@ -1649,7 +1658,7 @@ function renderDeepRef(){
          '<button type="button" class="btn" id="deepRefAnalyze">反推描述</button>' +
          '<button type="button" class="btn refclear" id="deepRefClear">移除</button>';
   } else {
-    h += '<span class="refmeta">支持 JPG / PNG / WebP，图片只存在本机浏览器；点「反推描述」会让识图模型写一段简单描述。</span>';
+    h += '<span class="refmeta">支持 JPG / PNG / WebP，图片只存在本机浏览器；点「反推描述」会调用通义千问 qwen-vl-max（可在接口设置里改）写一段简单描述。</span>';
   }
   h += '</div>';
   if (deepRefStatusText) h += '<div class="deepstatus' + (deepRefStatusCls ? ' ' + deepRefStatusCls : '') + '" id="deepRefStatus" style="margin-top:6px">' + escHtml(deepRefStatusText) + '</div>';
@@ -1696,8 +1705,11 @@ var deepRefBusy = false;
 function analyzeDeepRef(){
   if (deepRefBusy) return;
   if (!state.deepRef) { toast('先选一张参考图'); return; }
-  if (!aiConfigured()) { openAiModal(); setDeepRefStatus('先在接口设置里配好 Key 和模型', 'err'); return; }
-  var vm = (aiCfg.visionModel || '').trim() || aiCfg.model;
+  var vk = (aiCfg.visionKey || '').trim();
+  var vm = (aiCfg.visionModel || '').trim() || 'qwen-vl-max';
+  var vb = (aiCfg.visionBase || 'http://127.0.0.1:8787').trim().replace(/\/+$/, '');
+  var vu = (aiCfg.visionUpstream || '').trim().replace(/\/+$/, '');
+  if (!vk) { openAiModal(); setDeepRefStatus('先在接口设置里填「识图 API Key」（通义千问 / 阿里云百炼）', 'err'); return; }
   deepRefBusy = true;
   setDeepRefStatus('正在用 ' + vm + ' 分析参考图…', '');
   renderDeepRef();
@@ -1711,9 +1723,11 @@ function analyzeDeepRef(){
     max_tokens: 800,
     stream: false
   };
-  fetch(aiCfg.base + '/chat/completions', {
+  var vHeaders = {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + vk};
+  if (vu) vHeaders['X-Upstream'] = vu;
+  fetch(vb + '/chat/completions', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + aiCfg.key},
+    headers: vHeaders,
     body: JSON.stringify(body)
   })
   .then(function(res){
@@ -1731,7 +1745,7 @@ function analyzeDeepRef(){
   .catch(function(err){
     var msg = (err && err.message) || String(err);
     if (/Failed to fetch|NetworkError|Load failed|CORS/i.test(msg)) msg = '请求没发出去：确认 proxy.py 在运行、接口地址正确';
-    setDeepRefStatus('反推失败：' + msg + ' —— 当前模型可能不支持图片输入，到「接口设置」填一个识图模型再试', 'err');
+    setDeepRefStatus('反推失败：' + msg + ' —— 检查接口设置里的识图 Key / 模型（qwen-vl-max 等）/ 地址是否正确', 'err');
   })
   .then(function(){ deepRefBusy = false; renderDeepRef(); });
 }
@@ -1820,6 +1834,9 @@ function openAiModal(){
   document.getElementById('aiKey').value = aiCfg.key;
   document.getElementById('aiModel').value = aiCfg.model;
   document.getElementById('aiVisionModel').value = aiCfg.visionModel || '';
+  document.getElementById('aiVisionKey').value = aiCfg.visionKey || '';
+  document.getElementById('aiVisionBase').value = aiCfg.visionBase || '';
+  document.getElementById('aiVisionUpstream').value = aiCfg.visionUpstream || '';
   document.getElementById('aiMaxTok').value = aiCfg.maxTok;
   document.getElementById('aiModelSel').hidden = true;
   var st = document.getElementById('aiTestStatus');
@@ -1835,7 +1852,10 @@ document.getElementById('aiSave').addEventListener('click', function(){
   aiCfg.base = document.getElementById('aiBase').value.trim().replace(/\/+$/, '');
   aiCfg.key = document.getElementById('aiKey').value.trim();
   aiCfg.model = document.getElementById('aiModel').value.trim();
-  aiCfg.visionModel = document.getElementById('aiVisionModel').value.trim();
+  aiCfg.visionModel = document.getElementById('aiVisionModel').value.trim() || 'qwen-vl-max';
+  aiCfg.visionKey = document.getElementById('aiVisionKey').value.trim();
+  aiCfg.visionBase = document.getElementById('aiVisionBase').value.trim().replace(/\/+$/, '') || 'http://127.0.0.1:8787';
+  aiCfg.visionUpstream = document.getElementById('aiVisionUpstream').value.trim().replace(/\/+$/, '');
   aiCfg.maxTok = parseInt(document.getElementById('aiMaxTok').value, 10) || 8000;
   aiPersist();
   refreshAiState();

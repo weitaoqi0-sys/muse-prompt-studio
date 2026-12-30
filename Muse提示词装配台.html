@@ -331,9 +331,9 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
       <div class="row2"><input id="aiModel" type="text" placeholder="先点右侧读取，再在下拉里选"><button class="btn" id="aiFetchModels" type="button">读取模型列表</button></div>
       <select id="aiModelSel" style="margin-top:6px" hidden></select>
     </div>
-    <div class="mfield"><label for="aiVisionModel">识图模型（豆包视觉，用于精写页「反推参考图」，需支持图片输入）</label>
-      <input id="aiVisionModel" type="text" list="visionModels" placeholder="doubao-seed-1-6-vision-250815">
-      <datalist id="visionModels"><option value="doubao-seed-1-6-vision-250815"><option value="doubao-1.5-vision-pro-32k-250115"><option value="doubao-1.5-vision-lite-250315"><option value="doubao-vision-pro-32k-241028"><option value="doubao-vision-lite-32k-241015"></datalist>
+    <div class="mfield"><label for="aiVisionModel">识图模型（豆包视觉理解，默认 Seed 2.0 lite，用于精写页「反推参考图」）</label>
+      <input id="aiVisionModel" type="text" list="visionModels" placeholder="doubao-seed-2-0-lite-260428">
+      <datalist id="visionModels"><option value="doubao-seed-2-0-lite-260428"><option value="doubao-seed-1-6-vision-250815"><option value="doubao-1.5-vision-pro-32k-250115"><option value="doubao-1.5-vision-lite-250315"><option value="doubao-vision-pro-32k-241028"><option value="doubao-vision-lite-32k-241015"></datalist>
     </div>
     <div class="mfield"><label for="aiVisionKey">识图 API Key（豆包 / 火山方舟 Ark，和上面主模型的 Key 分开填）</label><input id="aiVisionKey" type="password" placeholder="火山方舟控制台 → API Key 管理创建" autocomplete="off"></div>
     <div class="mfield"><label for="aiVisionBase">识图接口地址（浏览器实际请求的地址；默认走本地代理）</label><input id="aiVisionBase" type="text" placeholder="http://127.0.0.1:8787"></div>
@@ -1472,25 +1472,27 @@ renderNotebook();
 
 /* ===== 精写（AI 扩写） ===== */
 var AI_LS = 'musePromptStudio.ai.v1';
-var aiCfg = {base:'http://127.0.0.1:8787', key:'', model:'', visionModel:'doubao-seed-1-6-vision-250815', visionKey:'', visionBase:'http://127.0.0.1:8787', visionUpstream:'https://ark.cn-beijing.volces.com/api/v3', maxTok:8000};
+var aiCfg = {base:'http://127.0.0.1:8787', key:'', model:'', visionModel:'doubao-seed-2-0-lite-260428', visionKey:'', visionBase:'http://127.0.0.1:8787', visionUpstream:'https://ark.cn-beijing.volces.com/api/v3', maxTok:8000};
 try{
   var aiRaw = localStorage.getItem(AI_LS);
   if (aiRaw) {
     var aiO = JSON.parse(aiRaw);
-    /* 旧版「通义千问」识图配置自动迁移到豆包视觉，并清掉旧千问 Key */
-    if (/^qwen/i.test(aiO.visionModel || '') || /dashscope|qwen/i.test(aiO.visionUpstream || '')) {
-      aiO.visionModel = '" + ARK_MODEL + "';
-      aiO.visionKey = '';
+    var oldVision = /^qwen/i.test(aiO.visionModel || '') || /dashscope|qwen/i.test(aiO.visionUpstream || '');
+    var oldSeedVision = /^doubao-seed-1-6-vision/i.test(aiO.visionModel || '');
+    /* 旧版通义千问 / 旧默认视觉模型自动迁移到豆包 Seed 2.0 lite */
+    if (oldVision || oldSeedVision) {
+      aiO.visionModel = 'doubao-seed-2-0-lite-260428';
+      if (oldVision) aiO.visionKey = '';
       aiO.visionBase = 'http://127.0.0.1:8787';
-      aiO.visionUpstream = '" + ARK_UP + "';
+      aiO.visionUpstream = 'https://ark.cn-beijing.volces.com/api/v3';
       try{ localStorage.setItem(AI_LS, JSON.stringify(aiO)); }catch(e2){}
     }
     for (var aiK in aiO) { if (aiK in aiCfg) aiCfg[aiK] = aiO[aiK]; }
   }
 }catch(e){}
-if (aiCfg.visionModel == null) aiCfg.visionModel = '" + ARK_MODEL + "';
+if (aiCfg.visionModel == null) aiCfg.visionModel = 'doubao-seed-2-0-lite-260428';
 if (aiCfg.visionBase == null) aiCfg.visionBase = 'http://127.0.0.1:8787';
-if (aiCfg.visionUpstream == null) aiCfg.visionUpstream = '" + ARK_UP + "';
+if (aiCfg.visionUpstream == null) aiCfg.visionUpstream = 'https://ark.cn-beijing.volces.com/api/v3';
 function aiPersist(){ try{ localStorage.setItem(AI_LS, JSON.stringify(aiCfg)); }catch(e){} }
 function aiConfigured(){ return !!(aiCfg.base && aiCfg.key && aiCfg.model); }
 function refreshAiState(){
@@ -1672,7 +1674,7 @@ function renderDeepRef(){
          '<button type="button" class="btn" id="deepRefAnalyze">反推描述</button>' +
          '<button type="button" class="btn refclear" id="deepRefClear">移除</button>';
   } else {
-    h += '<span class="refmeta">支持 JPG / PNG / WebP，图片只存在本机浏览器；点「反推描述」会调用豆包视觉模型（默认 doubao-seed-1-6-vision-250815，可在接口设置里改）写一段简单描述。</span>';
+    h += '<span class="refmeta">支持 JPG / PNG / WebP，图片只存在本机浏览器；点「反推描述」会调用豆包 Seed 2.0 lite 视觉理解（默认 doubao-seed-2-0-lite-260428，可在接口设置里改）写一段简单描述。</span>';
   }
   h += '</div>';
   if (deepRefStatusText) h += '<div class="deepstatus' + (deepRefStatusCls ? ' ' + deepRefStatusCls : '') + '" id="deepRefStatus" style="margin-top:6px">' + escHtml(deepRefStatusText) + '</div>';
@@ -1720,7 +1722,7 @@ function analyzeDeepRef(){
   if (deepRefBusy) return;
   if (!state.deepRef) { toast('先选一张参考图'); return; }
   var vk = (aiCfg.visionKey || '').trim();
-  var vm = (aiCfg.visionModel || '').trim() || 'doubao-seed-1-6-vision-250815';
+  var vm = (aiCfg.visionModel || '').trim() || 'doubao-seed-2-0-lite-260428';
   var vb = (aiCfg.visionBase || 'http://127.0.0.1:8787').trim().replace(/\/+$/, '');
   var vu = (aiCfg.visionUpstream || '').trim().replace(/\/+$/, '');
   if (!vk) { openAiModal(); setDeepRefStatus('先在接口设置里填「识图 API Key」（豆包 / 火山方舟）', 'err'); return; }
@@ -1867,7 +1869,7 @@ document.getElementById('aiSave').addEventListener('click', function(){
   aiCfg.base = document.getElementById('aiBase').value.trim().replace(/\/+$/, '');
   aiCfg.key = document.getElementById('aiKey').value.trim();
   aiCfg.model = document.getElementById('aiModel').value.trim();
-  aiCfg.visionModel = document.getElementById('aiVisionModel').value.trim() || 'doubao-seed-1-6-vision-250815';
+  aiCfg.visionModel = document.getElementById('aiVisionModel').value.trim() || 'doubao-seed-2-0-lite-260428';
   aiCfg.visionKey = document.getElementById('aiVisionKey').value.trim();
   aiCfg.visionBase = document.getElementById('aiVisionBase').value.trim().replace(/\/+$/, '') || 'http://127.0.0.1:8787';
   aiCfg.visionUpstream = document.getElementById('aiVisionUpstream').value.trim().replace(/\/+$/, '');

@@ -671,7 +671,7 @@ var SCHEMA = {
       {k:'device', label:'设备'}, {k:'camHeight', label:'机位'}, {k:'shotSize', label:'景别'}, {k:'move', label:'运镜'}, {k:'lens', label:'焦段'}
     ]},
     {n:'07', t:'声音', rows:[
-      {k:'audio', label:'声音'}, {type:'text', k:'dialogue', label:'台词', ph:'只有选了「含人声对白」才生效，填要说的一句话'}
+      {k:'audio', label:'声音'}, {type:'text', k:'dialogue', label:'台词', ph:'填要说的一句话；只要填了就会写进提示词（选了「含人声对白」会自动加口型对齐说明）'}
     ]},
     {n:'08', t:'补充', rows:[
       {type:'textarea', k:'extra', label:'自由描述', ph:'写一两句额外要求，例如：结尾定格 1 秒；画面里不要出现任何品牌 logo'}
@@ -780,7 +780,14 @@ function composeVideo(){
   if (bz.length) zh.push({tag:'【分镜】', text:'\n' + bz.join('\n')});
   var cz = [dev, ch, ss, mv, lens].filter(Boolean).map(function(o){ return o.zh; });
   if (cz.length) zh.push({tag:'【镜头】', text:' ' + cz.join('，') + '。'});
-  if (au) zh.push({tag:'【声音】', text:' ' + au.zh + '。' + (au.v === 'dialogue' ? '台词：「' + ((f.dialogue || '').trim() || '（未填写）') + '」。' : '')});
+  var dl = (f.dialogue || '').trim();
+  if (au) {
+    var auTxt = au.zh + '。';
+    if (dl) auTxt += (au.v === 'dialogue' ? '台词：「' + dl + '」。' : '台词（人声对白，口型与台词严格对齐）：「' + dl + '」。');
+    zh.push({tag:'【声音】', text:' ' + auTxt});
+  } else if (dl) {
+    zh.push({tag:'【声音】', text:' 有人声对白，口型与台词严格对齐，普通话。台词：「' + dl + '」。'});
+  }
   if (extra) zh.push({tag:'【补充】', text:' ' + extra});
   zh.push({tag:'【负面】', text:' ' + (negText('zh') || '无') + '。', neg:true});
 
@@ -797,7 +804,13 @@ function composeVideo(){
   if (be.length) en.push({tag:'[BEATS]', text:'\n' + be.join('\n')});
   var ce = [dev, ch, ss, mv, lens].filter(Boolean).map(function(o){ return o.en; });
   if (ce.length) en.push({tag:'[CAMERA]', text:' ' + ce.join(', ') + '.'});
-  if (au) en.push({tag:'[AUDIO]', text:' ' + au.en + '.' + (au.v === 'dialogue' ? ' Line: "' + ((f.dialogue || '').trim() || '(not filled in)') + '".' : '')});
+  if (au) {
+    var auE = au.en + '.';
+    if (dl) auE += (au.v === 'dialogue' ? ' Line: "' + dl + '".' : ' Spoken line (lip movement strictly matched): "' + dl + '".');
+    en.push({tag:'[AUDIO]', text:' ' + auE});
+  } else if (dl) {
+    en.push({tag:'[AUDIO]', text:' Spoken dialogue with lip movement strictly matched to the line, Mandarin. Line: "' + dl + '".'});
+  }
   if (extra) en.push({tag:'[NOTE]', text:' ' + extra});
   en.push({tag:'[NEGATIVE]', text:' ' + (negText('en') || 'none') + '.', neg:true});
 

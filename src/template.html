@@ -1289,7 +1289,7 @@ var DEEP_SYS = [
 '',
 '【总体原则】',
 '一、只写画面里能被看见的东西：位置、形状、大小、颜色、方向、动作先后、光影变化。不写心理活动，不用「氛围感」「高级感」「故事感」「电影感」这类空词，除非马上能用具体视觉证据解释。',
-'二、书面语要连续、克制、具体，像摄影指导在写镜头说明。不用感叹号，不用 emoji，不用 Markdown 标题和项目符号，整篇用自然段推进。',
+'二、书面语要连续、克制、具体，像摄影指导在写镜头说明。不用感叹号，不用 emoji，不用 Markdown 的井号和项目符号；每个板块可像范例那样用「小标题：」开头（例如 开场构图与镜头：/ 窗光、色彩与清晰度：/ 头发、呼吸与动作幅度：），小标题之后直接接完整段落。',
 '三、写实真人质感优先：明确写出皮肤纹理、毛孔、绒毛、睫毛长短差、唇纹、眼睑褶皱、发丝走向这些真实细节，并在负面里排除磨皮塑料感、蜡像感、CG 感。',
 '四、画面是一段连续指令，正文里不出现「AI」「模型」「提示词」「用户」这些词。',
 '',
@@ -1311,8 +1311,8 @@ var DEEP_SYS = [
 '【硬性要求】',
 '视频：至少 4 个带百分比的位置描述，至少 3 个带秒数或帧数的时间锚点，至少 6 处「随……改变 / 移动 / 收窄 / 进入画面」这类连续关系句。',
 '图片：不写时间码与帧数，改为「画面分工」写法，写清哪里是主视觉、哪里是次要层次、哪里留空；同样要有百分比位置描述和按皮肤区域的质感差别，末尾同样要负面提示词。',
-'篇幅按用户档位：标准约 900 到 1300 字；精细约 1800 到 2400 字；极致约 2800 到 3500 字，写到每一条都交代干净。宁可长，不要空。',
-'如果用户要求英文版，在中文全部写完之后空一行，输出一行 === ENGLISH VERSION ===，再输出信息量相当的英文版。',
+'篇幅是硬指标，写不够就是不合格：标准档正文不得少于 900 字；精细档不得少于 1800 字；极致档不得少于 2500 字。为了保证写够：把上面 13 项各写成一个独立段落，每段以「小标题：」开头，每段至少 120 到 250 字，写满位置、百分比、变化先后、主次关系、随动细节；写到第 13 项也不能草草收尾，收尾段和负面提示词同样要完整。严禁只写一段两百字的概括，严禁用「等等」「细节丰富」敷衍。',
+'如果用户要求英文版，在中文全部写完之后空一行，输出一行 === ENGLISH VERSION ===，再输出信息量相当的英文版（英文版同样要写够，不能是中文的摘要）。',
 '直接输出提示词正文，不要任何开场白、解释或收尾寒暄。',
 '',
 '【风格示范（节选自一条合格作品，只示范语感与密度，不要照抄内容）】',
@@ -1353,7 +1353,7 @@ function buildDeepUserMsg(){
   var fps = parseInt(document.getElementById('deepFps').value, 10) || 30;
   var ratio = document.getElementById('deepRatio').value || '9:16';
   var len = document.getElementById('deepLen').value || 'fine';
-  var lenText = {std:'标准：约 900–1300 字', fine:'精细：约 1800–2400 字', max:'极致：约 2800–3500 字，写到每条都交代干净'}[len] || '';
+  var lenText = {std:'标准：900–1300 字，不得少于 900 字', fine:'精细：1800–2400 字，不得少于 1800 字', max:'极致：2800–3500 字，不得少于 2500 字'}[len] || '';
   var lines = [];
   if (vid) {
     lines.push('类型：视频（Muse Video）');
@@ -1371,6 +1371,60 @@ function buildDeepUserMsg(){
   return lines.join('\n');
 }
 
+function aiStreamOnce(messages, signal){
+  var body = {model: aiCfg.model, messages: messages, temperature: 1.1, max_tokens: aiCfg.maxTok, stream: true};
+  return fetch(aiCfg.base + '/chat/completions', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json', 'Authorization':'Bearer ' + aiCfg.key},
+    body: JSON.stringify(body),
+    signal: signal
+  })
+  .then(function(res){
+    if (!res.ok) {
+      return res.text().then(function(t){ throw new Error('HTTP ' + res.status + ' ' + t.slice(0, 240)); });
+    }
+    var ct = res.headers.get('content-type') || '';
+    if (ct.indexOf('application/json') >= 0) {
+      return res.json().then(function(j){
+        var c = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+        if (c) { deepText += c; paintDeep(); }
+        return {finish: (j.choices && j.choices[0] && j.choices[0].finish_reason) || ''};
+      });
+    }
+    var reader = res.body.getReader();
+    var dec = new TextDecoder('utf-8');
+    var buf = '';
+    var finish = '';
+    function pump(){
+      return reader.read().then(function(r){
+        if (r.done) return {finish: finish};
+        buf += dec.decode(r.value, {stream: true});
+        var idx;
+        while ((idx = buf.indexOf('\n')) >= 0) {
+          var line = buf.slice(0, idx).trim();
+          buf = buf.slice(idx + 1);
+          if (line.indexOf('data:') !== 0) continue;
+          var d = line.slice(5).trim();
+          if (d === '[DONE]') continue;
+          try {
+            var j = JSON.parse(d);
+            var ch = j.choices && j.choices[0];
+            if (ch) {
+              if (ch.finish_reason) finish = ch.finish_reason;
+              var piece = ch.delta && ch.delta.content;
+              if (piece) { deepText += piece; paintDeep(); }
+            }
+          } catch (e) {}
+        }
+        return pump();
+      });
+    }
+    return pump();
+  });
+}
+
+var DEEP_TARGET = {std:[900, 1300], fine:[1700, 2400], max:[2400, 3500]};
+
 function startDeep(){
   var idea = document.getElementById('deepIdea').value.trim();
   if (!idea) { toast('先写几句你的想法'); document.getElementById('deepIdea').focus(); return; }
@@ -1382,64 +1436,40 @@ function startDeep(){
   paintDeep();
   document.getElementById('deepStop').hidden = false;
   document.getElementById('deepGo').disabled = true;
-  setDeepStatus('正在生成，可能要几十秒…', '');
-  var body = {
-    model: aiCfg.model,
-    messages: [{role:'system', content: DEEP_SYS}, {role:'user', content: buildDeepUserMsg()}],
-    temperature: 1.1,
-    max_tokens: aiCfg.maxTok,
-    stream: true
-  };
-  fetch(aiCfg.base + '/chat/completions', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json', 'Authorization':'Bearer ' + aiCfg.key},
-    body: JSON.stringify(body),
-    signal: deepAbort.signal
-  })
-  .then(function(res){
-    if (!res.ok) {
-      return res.text().then(function(t){ throw new Error('HTTP ' + res.status + ' ' + t.slice(0, 240)); });
-    }
-    var ct = res.headers.get('content-type') || '';
-    if (ct.indexOf('application/json') >= 0) {
-      return res.json().then(function(j){
-        var c = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
-        deepText = c;
-        paintDeep();
-      });
-    }
-    var reader = res.body.getReader();
-    var dec = new TextDecoder('utf-8');
-    var buf = '';
-    function pump(){
-      return reader.read().then(function(r){
-        if (r.done) return;
-        buf += dec.decode(r.value, {stream: true});
-        var idx;
-        while ((idx = buf.indexOf('\n')) >= 0) {
-          var line = buf.slice(0, idx).trim();
-          buf = buf.slice(idx + 1);
-          if (line.indexOf('data:') !== 0) continue;
-          var d = line.slice(5).trim();
-          if (d === '[DONE]') continue;
-          try {
-            var j = JSON.parse(d);
-            var ch = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
-            if (ch) { deepText += ch; paintDeep(); }
-          } catch (e) {}
-        }
-        return pump();
-      });
-    }
-    return pump();
-  })
+  var lenKey = document.getElementById('deepLen').value || 'fine';
+  var target = DEEP_TARGET[lenKey] || DEEP_TARGET.fine;
+  var minChars = target[0];
+  var baseMessages = [{role:'system', content: DEEP_SYS}, {role:'user', content: buildDeepUserMsg()}];
+  var rounds = 0, lastLen = 0, finish = '';
+  setDeepStatus('正在用 ' + aiCfg.model + ' 生成（目标 ≥' + minChars + ' 字）…', '');
+  function step(){
+    return aiStreamOnce(baseMessages, deepAbort.signal).then(function(r){
+      finish = r.finish || '';
+      rounds += 1;
+      var len = deepText.length;
+      if (len < minChars && rounds < 5 && len > lastLen) {
+        lastLen = len;
+        setDeepStatus('第 ' + rounds + ' 轮只写到 ' + len + ' 字，不足 ' + minChars + ' 字，正在接着写…', '');
+        var ask = '上面的内容只有约 ' + len + ' 字，离要求的篇幅差得远。请从中断处接着往下写：不要重复已写过的句子，不要重新开头，不要重新列规格，直接续写剩余板块或补写更细的观察（百分比位置、动作先后、随动关系、光影变化）。最终总字数必须不少于 ' + minChars + ' 字，字数不够不要停。';
+        baseMessages = [
+          {role:'system', content: DEEP_SYS},
+          {role:'user', content: buildDeepUserMsg()},
+          {role:'assistant', content: deepText},
+          {role:'user', content: ask}
+        ];
+        return step();
+      }
+    });
+  }
+  step()
   .then(function(){
-    if (deepAbort && deepAbort.signal.aborted) setDeepStatus('已停止', '');
-    else if (deepText) setDeepStatus('生成完成，共 ' + deepText.length + ' 字', 'ok');
-    else setDeepStatus('没有返回内容，检查模型名和 max_tokens', 'err');
+    if (deepAbort && deepAbort.signal.aborted) { setDeepStatus('已停止，当前 ' + deepText.length + ' 字', ''); }
+    else if (!deepText) { setDeepStatus('没有返回内容，检查模型名和 max_tokens', 'err'); }
+    else if (deepText.length < minChars) { setDeepStatus('只写到 ' + deepText.length + ' 字（目标 ≥' + minChars + '，finish=' + (finish || 'stop') + '）：这个模型写不到这么长，换接口设置里另一个模型再试', 'err'); }
+    else { setDeepStatus('生成完成：' + deepText.length + ' 字（目标 ≥' + minChars + '，共 ' + rounds + ' 轮）', 'ok'); }
   })
   .catch(function(err){
-    if (err && err.name === 'AbortError') { setDeepStatus('已停止', ''); }
+    if (err && err.name === 'AbortError') { setDeepStatus('已停止，当前 ' + deepText.length + ' 字', ''); }
     else {
       var msg = (err && err.message) || String(err);
       if (/Failed to fetch|NetworkError|Load failed|fetch|CORS/i.test(msg)) {

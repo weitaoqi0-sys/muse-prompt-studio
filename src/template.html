@@ -142,6 +142,35 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
 .nbcard .nbacts{display:flex;gap:6px;flex-wrap:wrap}
 .nbpre{font-family:ui-monospace,Consolas,"Microsoft YaHei",monospace;font-size:12px;color:var(--ink2);white-space:pre-wrap;word-break:break-word;background:#f4f6f2;padding:8px 10px;border-radius:2px;margin:0 0 8px;max-height:120px;overflow:hidden}
 
+/* 接口设置弹层 */
+.modal{position:fixed;inset:0;background:rgba(16,32,28,.46);z-index:70;display:flex;align-items:flex-start;justify-content:center;padding:54px 14px;overflow:auto}
+.modal[hidden]{display:none}
+.modalbox{width:100%;max-width:540px;background:var(--paper);border:1px solid #bfcbc3;border-radius:6px;padding:18px 18px 16px}
+.modalbox h3{margin:0 0 4px;font-size:16px}
+.modalbox .hint{font-size:12px;color:var(--ink3);line-height:1.65;margin:0 0 12px}
+.mfield{margin-bottom:11px}
+.mfield label{display:block;font-size:12px;color:var(--ink3);margin-bottom:4px}
+.mfield input,.mfield select{width:100%;border:1px solid var(--line);background:#fff;font-size:16px;padding:8px 10px;border-radius:3px;font-family:inherit;color:var(--ink)}
+.mfield input:focus,.mfield select:focus{outline:2px solid var(--teal-soft);border-color:var(--teal)}
+.row2{display:flex;gap:8px}
+.row2 input{flex:1;min-width:0}
+.row2 .btn{white-space:nowrap;min-height:40px}
+.modalacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.modalacts .btn{min-height:40px}
+.deepstatus{font-size:12px;color:var(--ink3);min-width:0;line-height:1.5;word-break:break-word}
+.deepstatus.err{color:#a33a1c}
+.deepstatus.ok{color:var(--teal)}
+/* 精写 */
+.flabel{display:block;font-size:12px;color:var(--ink3);margin:2px 0 4px}
+.deep-idea{min-height:172px}
+.deeprow{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.deeprow .mfield{flex:1 1 118px;min-width:0;margin-bottom:0}
+.deepbtnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.connline{font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.connline .btn{min-height:32px}
+.topgear{margin-left:6px}
+@media (max-width:720px){.topgear{margin-left:0;order:5}}
+
 /* toast */
 #toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,10px);background:#14211e;color:#fff;font-size:13px;padding:9px 16px;border-radius:4px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -157,6 +186,7 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
   </div>
   <nav class="tabs" aria-label="视图">
     <button data-view="assemble" class="on">装配台</button>
+    <button data-view="deep">精写</button>
     <button data-view="library">参考词库</button>
     <button data-view="notebook">我的词本<span class="cnt" id="nbCount">0</span></button>
   </nav>
@@ -164,6 +194,7 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
     <button data-mode="video" class="on">视频</button>
     <button data-mode="image">图片</button>
   </div>
+  <button class="btn topgear" id="openAi" type="button">接口设置</button>
 </header>
 
 <main>
@@ -198,6 +229,55 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
     </div>
   </section>
 
+  <!-- ===== 视图：精写（AI 扩写） ===== -->
+  <section id="view-deep" hidden>
+    <div class="assemble">
+      <div class="left">
+        <div class="panel">
+          <div class="presets-h"><b>精写 · AI 扩写</b><span>写几句想法，补成两千字级镜头规格书</span></div>
+          <label class="flabel" for="deepIdea">立意与想法</label>
+          <textarea id="deepIdea" class="free deep-idea" placeholder="例：9 秒贴脸特写。一个女生先看着镜头，慢慢把视线移向右边，闭一下眼，脸再转侧一些，最后转回来看镜头被切断。要很真实，像手机贴着脸拍。"></textarea>
+          <div class="deeprow">
+            <div class="mfield" id="deepDurWrap"><label for="deepDur">时长</label><select id="deepDur"></select></div>
+            <div class="mfield"><label for="deepRatio">画幅</label><select id="deepRatio"></select></div>
+            <div class="mfield" id="deepFpsWrap"><label for="deepFps">帧率</label><select id="deepFps"></select></div>
+            <div class="mfield"><label for="deepLen">篇幅</label>
+              <select id="deepLen">
+                <option value="std">标准 · 约 1200 字</option>
+                <option value="fine" selected>精细 · 约 2000 字</option>
+                <option value="max">极致 · 约 3000 字</option>
+              </select>
+            </div>
+          </div>
+          <label class="flabel" for="deepExtra" style="margin-top:12px">补充约束（可选）</label>
+          <input id="deepExtra" class="free" type="text" placeholder="例如：另附英文版；不要字幕；要提到一颗小痣">
+          <div class="deepbtnrow">
+            <button class="btn primary" id="deepGo" type="button">生成提示词</button>
+            <button class="btn" id="deepStop" type="button" hidden>停止</button>
+            <span class="deepstatus" id="deepStatus"></span>
+          </div>
+          <div class="connline">
+            <span id="aiState">未配置接口</span>
+            <button class="btn" id="openAi2" type="button">接口设置</button>
+          </div>
+        </div>
+      </div>
+      <aside class="output">
+        <div class="outbar">
+          <div class="langtabs"><span style="font-size:13px;padding:6px 2px;color:var(--ink2);font-weight:700">生成结果</span></div>
+          <div class="act">
+            <button class="btn primary" id="deepCopy" type="button">复制全文</button>
+          </div>
+        </div>
+        <div class="sheet" id="deepSheet"><div class="empty" style="border:0">填好立意后点「生成提示词」，结果会逐字出现在这里。</div></div>
+        <div class="outfoot">
+          <span class="grow" id="deepMeta"></span>
+          <button class="btn" id="deepSave" type="button">存入词本</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
   <!-- ===== 视图：参考词库 ===== -->
   <section id="view-library" hidden>
     <div class="panel">
@@ -226,6 +306,25 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
 </main>
 
 <div class="mobilejump"><button type="button" id="jumpOut">查看生成结果</button></div>
+
+<div class="modal" id="aiModal" hidden>
+  <div class="modalbox" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+    <h3 id="aiModalTitle">接口设置</h3>
+    <p class="hint">Key 只存在这台电脑的浏览器里（localStorage），不会写进页面，也不会被随文件发给别人。接口地址默认指向本地代理 proxy.py，也可以直接填 https://api.deepseek.com 试试直连。</p>
+    <div class="mfield"><label for="aiBase">接口地址（Base URL）</label><input id="aiBase" type="text" placeholder="http://127.0.0.1:8787"></div>
+    <div class="mfield"><label for="aiKey">API Key</label><input id="aiKey" type="password" placeholder="sk-..." autocomplete="off"></div>
+    <div class="mfield"><label for="aiModel">模型</label>
+      <div class="row2"><input id="aiModel" type="text" placeholder="先点右侧读取，再在下拉里选"><button class="btn" id="aiFetchModels" type="button">读取模型列表</button></div>
+      <select id="aiModelSel" style="margin-top:6px" hidden></select>
+    </div>
+    <div class="mfield"><label for="aiMaxTok">最大输出 tokens</label><input id="aiMaxTok" type="number" min="1000" max="32000" step="500" value="8000"></div>
+    <div class="modalacts">
+      <button class="btn primary" id="aiSave" type="button">保存</button>
+      <button class="btn" id="aiClose" type="button">关闭</button>
+      <span class="deepstatus" id="aiTestStatus"></span>
+    </div>
+  </div>
+</div>
 
 <div id="toast" role="status"></div>
 
@@ -803,6 +902,7 @@ function renderAll(){
   renderControls();
   renderOutput();
   el.nbCount.textContent = state.saved.length;
+  if (typeof syncDeepMode === 'function') syncDeepMode();
 }
 
 function syncModeButtons(){
@@ -938,12 +1038,14 @@ function renderNotebook(){
   }
   var h = '';
   state.saved.forEach(function(it){
+    var isDeep = it.kind === 'deep';
+    var label = isDeep ? '精写' : (it.mode === 'video' ? '视频' : '图片');
     h += '<div class="nbcard">' +
       '<h4>' + escHtml(it.title) + '</h4>' +
-      '<div class="nbm">' + (it.mode === 'video' ? '视频' : '图片') + ' · ' + escHtml(it.ts) + '</div>' +
-      '<div class="nbpre">' + escHtml(it.textZh.slice(0, 260)) + (it.textZh.length > 260 ? ' …' : '') + '</div>' +
+      '<div class="nbm">' + label + ' · ' + escHtml(it.ts) + '</div>' +
+      '<div class="nbpre">' + escHtml((it.textZh || '').slice(0, 260)) + ((it.textZh || '').length > 260 ? ' …' : '') + '</div>' +
       '<div class="nbacts">' +
-        '<button type="button" class="btn" data-nb="load" data-id="' + it.id + '">载入编辑</button>' +
+        (isDeep ? '' : '<button type="button" class="btn" data-nb="load" data-id="' + it.id + '">载入编辑</button>') +
         '<button type="button" class="btn" data-nb="copy" data-id="' + it.id + '">复制</button>' +
         '<button type="button" class="btn" data-nb="del" data-id="' + it.id + '">删除</button>' +
       '</div></div>';
@@ -1132,7 +1234,7 @@ el.libList.addEventListener('click', function(e){
    ===================================================================== */
 function switchView(v){
   state.view = v;
-  var views = ['assemble', 'library', 'notebook'];
+  var views = ['assemble', 'deep', 'library', 'notebook'];
   for (var i = 0; i < views.length; i++) {
     document.getElementById('view-' + views[i]).hidden = views[i] !== v;
   }
@@ -1167,6 +1269,268 @@ renderAll();
 renderLibFilters();
 renderLib();
 renderNotebook();
+
+/* ===== 精写（AI 扩写） ===== */
+var AI_LS = 'musePromptStudio.ai.v1';
+var aiCfg = {base:'http://127.0.0.1:8787', key:'', model:'', maxTok:8000};
+try{ var aiRaw = localStorage.getItem(AI_LS); if (aiRaw) { var aiO = JSON.parse(aiRaw); for (var aiK in aiO) { if (aiK in aiCfg) aiCfg[aiK] = aiO[aiK]; } } }catch(e){}
+function aiPersist(){ try{ localStorage.setItem(AI_LS, JSON.stringify(aiCfg)); }catch(e){} }
+function aiConfigured(){ return !!(aiCfg.base && aiCfg.key && aiCfg.model); }
+function refreshAiState(){
+  var s = document.getElementById('aiState');
+  if (aiConfigured()) s.innerHTML = '已配置：<b>' + escHtml(aiCfg.model) + '</b> @ ' + escHtml(aiCfg.base);
+  else s.textContent = '未配置接口：点右侧「接口设置」填 Key 和模型';
+}
+
+var BASE720 = {'9:16':'720×1280', '16:9':'1280×720', '1:1':'960×960', '4:3':'960×720', '3:4':'720×960'};
+
+var DEEP_SYS = [
+'你是一位顶级的 AI 视频与图片提示词工程师，专门为 Muse Video 与 Muse Image 撰写中文超精细写实提示词。用户只给你一段简短的立意和想法，加上规格与篇幅档位，你要把它扩写成一份可以直接粘贴使用的完整镜头规格书。',
+'',
+'【总体原则】',
+'一、只写画面里能被看见的东西：位置、形状、大小、颜色、方向、动作先后、光影变化。不写心理活动，不用「氛围感」「高级感」「故事感」「电影感」这类空词，除非马上能用具体视觉证据解释。',
+'二、书面语要连续、克制、具体，像摄影指导在写镜头说明。不用感叹号，不用 emoji，不用 Markdown 标题和项目符号，整篇用自然段推进。',
+'三、写实真人质感优先：明确写出皮肤纹理、毛孔、绒毛、睫毛长短差、唇纹、眼睑褶皱、发丝走向这些真实细节，并在负面里排除磨皮塑料感、蜡像感、CG 感。',
+'四、画面是一段连续指令，正文里不出现「AI」「模型」「提示词」「用户」这些词。',
+'',
+'【必须覆盖的内容（按自然段顺序，不标标题）】',
+'1. 开头总述：时长、画幅、帧率、总帧数、分辨率基准、一镜到底或单张静态、景别、机位角度与稳定方式、全片动作总量与幅度。',
+'2. 动作时间轴：把立意拆成按秒或按帧的动作节点，至少 3 个时间锚点（例如约 5.75 秒、约 8.21 秒），每个节点写清一个可观察的变化（视线、眼皮、头部角度、嘴角），注明幅度与先后关系，并写明最后是切断还是定格。',
+'3. 开场构图：用百分比坐标写关键部位落在画面哪里（例如近侧虹膜距左缘约 15%、距顶缘约 24%），说明脸的哪一侧压住画幅、哪里被裁切、背景留多少、下缘容纳什么。',
+'4. 镜头与对焦：固定机位或轻微手持、景别是否变化、对焦落在哪、景深与虚实关系、转头时脸在画框内如何偏移、透视为脸的大小带来什么变化。',
+'5. 背景：分区写清颜色、材质、分界线位置、虚化程度，并写明背景全程保持固定。',
+'6. 人物面貌：骨相、脸型、眼距、眉形、鼻形、唇形、发色发型；若有痣、疤痕等标记，写明位置、大小，以及它随转动进入或离开画面的方式。',
+'7. 眼部：虹膜颜色与深浅层次、瞳孔、眼睑折线、睫毛方向差、眼白颜色、下睑贴合方式；闭眼到重睁的完整过程，先露出哪部分虹膜、睑缘怎么移动、睫毛怎么回弹、较浅的眨眼是什么样。',
+'8. 鼻与皮肤：鼻梁过渡、鼻头、鼻翼、鼻孔阴影；不同区域皮肤纹理的差别、毛孔与绒毛、光泽所在位置以及它怎样随转动移动。',
+'9. 嘴唇：唇色、厚薄、唇峰、唇缘、唇纹、湿度；闭口状态下嘴唇在各阶段的变化，并写明主次关系，例如嘴唇变化晚于视线、幅度小于眼睑。',
+'10. 光线与色彩：光源方向、软硬、色温、白平衡；各部位亮面与阴影的形状和位置；高光与反光随转动如何移动；曝光是否恒定。',
+'11. 头发：发丝分布、几缕散发经过的位置（鼻梁、鼻尖、上唇、脸颊）、不同离脸距离的虚实、根部随动作而末端滞后的惯性、发丝随背景明暗改变可见度的变化。',
+'12. 呼吸、微动与声音（视频）：呼吸幅度，眨眼时眉毛、鼻尖、嘴角各自如何保持原本状态；有无环境声、是否无人声、不要音乐。',
+'13. 收尾：一句收束（全片保持同一张脸、同一场景、同一光源之类），然后另起一行以「负面提示词：」开头，列出 8 到 15 个要排除的项，用顿号分隔。',
+'',
+'【硬性要求】',
+'视频：至少 4 个带百分比的位置描述，至少 3 个带秒数或帧数的时间锚点，至少 6 处「随……改变 / 移动 / 收窄 / 进入画面」这类连续关系句。',
+'图片：不写时间码与帧数，改为「画面分工」写法，写清哪里是主视觉、哪里是次要层次、哪里留空；同样要有百分比位置描述和按皮肤区域的质感差别，末尾同样要负面提示词。',
+'篇幅按用户档位：标准约 900 到 1300 字；精细约 1800 到 2400 字；极致约 2800 到 3500 字，写到每一条都交代干净。宁可长，不要空。',
+'如果用户要求英文版，在中文全部写完之后空一行，输出一行 === ENGLISH VERSION ===，再输出信息量相当的英文版。',
+'直接输出提示词正文，不要任何开场白、解释或收尾寒暄。',
+'',
+'【风格示范（节选自一条合格作品，只示范语感与密度，不要照抄内容）】',
+'把近侧虹膜放在距左缘约 15%、距顶缘约 24% 的位置，远侧虹膜约在横向 66%、纵向 27% 的位置。上睑褶皱在闭眼时逐渐展平，重开时重新折起。下睑沿眼球弧度轻贴，刚闭上时两片眼睑之间留有一条有厚度的暗边。重睁的第一瞬先露出靠下的一小部分虹膜，睑缘继续上升，直到自然停住。'
+].join('\n');
+
+function fillDeepSelects(){
+  var sd = document.getElementById('deepDur'), sr = document.getElementById('deepRatio'), sf = document.getElementById('deepFps');
+  var durs = [5, 8, 9, 10, 15, 20, 30];
+  sd.innerHTML = durs.map(function(n){ return '<option value="' + n + '"' + (n === 9 ? ' selected' : '') + '>' + n + ' 秒</option>'; }).join('');
+  sr.innerHTML = OPT.ratio.map(function(o){ return '<option value="' + o.v + '"' + (o.v === '9:16' ? ' selected' : '') + '>' + o.l + '</option>'; }).join('');
+  sf.innerHTML = OPT.fps.map(function(o){ return '<option value="' + o.v + '"' + (o.v === 24 ? ' selected' : '') + '>' + o.l + '</option>'; }).join('');
+}
+
+function syncDeepMode(){
+  var vid = state.mode === 'video';
+  var a = document.getElementById('deepDurWrap'), b = document.getElementById('deepFpsWrap');
+  if (a) a.hidden = !vid;
+  if (b) b.hidden = !vid;
+}
+
+var deepAbort = null, deepText = '';
+function setDeepStatus(t, cls){
+  var s = document.getElementById('deepStatus');
+  s.textContent = t;
+  s.className = 'deepstatus' + (cls ? ' ' + cls : '');
+}
+function paintDeep(){
+  var sh = document.getElementById('deepSheet');
+  sh.textContent = deepText;
+  document.getElementById('deepMeta').textContent = deepText ? ('共 ' + deepText.length + ' 字符') : '';
+  sh.scrollTop = sh.scrollHeight;
+}
+
+function buildDeepUserMsg(){
+  var vid = state.mode === 'video';
+  var dur = parseInt(document.getElementById('deepDur').value, 10) || 10;
+  var fps = parseInt(document.getElementById('deepFps').value, 10) || 30;
+  var ratio = document.getElementById('deepRatio').value || '9:16';
+  var len = document.getElementById('deepLen').value || 'fine';
+  var lenText = {std:'标准：约 900–1300 字', fine:'精细：约 1800–2400 字', max:'极致：约 2800–3500 字，写到每条都交代干净'}[len] || '';
+  var lines = [];
+  if (vid) {
+    lines.push('类型：视频（Muse Video）');
+    lines.push('时长：' + dur + ' 秒；帧率：' + fps + ' fps；总帧数：' + (dur * fps) + ' 帧；画幅：' + ratio + '；分辨率基准：' + (BASE720[ratio] || '1080×1920'));
+  } else {
+    lines.push('类型：静态图片（Muse Image）');
+    lines.push('画幅：' + ratio + '；分辨率基准：' + (BASE720[ratio] || '960×960'));
+  }
+  lines.push('篇幅档位：' + lenText);
+  var ex = document.getElementById('deepExtra').value.trim();
+  if (ex) lines.push('补充约束：' + ex);
+  lines.push('');
+  lines.push('我的立意和想法：');
+  lines.push(document.getElementById('deepIdea').value.trim());
+  return lines.join('\n');
+}
+
+function startDeep(){
+  var idea = document.getElementById('deepIdea').value.trim();
+  if (!idea) { toast('先写几句你的想法'); document.getElementById('deepIdea').focus(); return; }
+  if (!aiConfigured()) { openAiModal(); setDeepStatus('还没配置接口，填好 Key 和模型再生成', 'err'); return; }
+  if (deepAbort) { try{ deepAbort.abort(); }catch(e){} }
+  deepAbort = new AbortController();
+  deepText = '';
+  document.getElementById('deepSheet').textContent = '';
+  paintDeep();
+  document.getElementById('deepStop').hidden = false;
+  document.getElementById('deepGo').disabled = true;
+  setDeepStatus('正在生成，可能要几十秒…', '');
+  var body = {
+    model: aiCfg.model,
+    messages: [{role:'system', content: DEEP_SYS}, {role:'user', content: buildDeepUserMsg()}],
+    temperature: 1.1,
+    max_tokens: aiCfg.maxTok,
+    stream: true
+  };
+  fetch(aiCfg.base + '/chat/completions', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json', 'Authorization':'Bearer ' + aiCfg.key},
+    body: JSON.stringify(body),
+    signal: deepAbort.signal
+  })
+  .then(function(res){
+    if (!res.ok) {
+      return res.text().then(function(t){ throw new Error('HTTP ' + res.status + ' ' + t.slice(0, 240)); });
+    }
+    var ct = res.headers.get('content-type') || '';
+    if (ct.indexOf('application/json') >= 0) {
+      return res.json().then(function(j){
+        var c = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+        deepText = c;
+        paintDeep();
+      });
+    }
+    var reader = res.body.getReader();
+    var dec = new TextDecoder('utf-8');
+    var buf = '';
+    function pump(){
+      return reader.read().then(function(r){
+        if (r.done) return;
+        buf += dec.decode(r.value, {stream: true});
+        var idx;
+        while ((idx = buf.indexOf('\n')) >= 0) {
+          var line = buf.slice(0, idx).trim();
+          buf = buf.slice(idx + 1);
+          if (line.indexOf('data:') !== 0) continue;
+          var d = line.slice(5).trim();
+          if (d === '[DONE]') continue;
+          try {
+            var j = JSON.parse(d);
+            var ch = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+            if (ch) { deepText += ch; paintDeep(); }
+          } catch (e) {}
+        }
+        return pump();
+      });
+    }
+    return pump();
+  })
+  .then(function(){
+    if (deepAbort && deepAbort.signal.aborted) setDeepStatus('已停止', '');
+    else if (deepText) setDeepStatus('生成完成，共 ' + deepText.length + ' 字', 'ok');
+    else setDeepStatus('没有返回内容，检查模型名和 max_tokens', 'err');
+  })
+  .catch(function(err){
+    if (err && err.name === 'AbortError') { setDeepStatus('已停止', ''); }
+    else {
+      var msg = (err && err.message) || String(err);
+      if (/Failed to fetch|NetworkError|Load failed|fetch|CORS/i.test(msg)) {
+        msg = '请求没发出去：确认本地 proxy.py 在运行、接口地址是对的，再看 Key 是否有效';
+      }
+      setDeepStatus('生成失败：' + msg, 'err');
+    }
+  })
+  .then(function(){
+    document.getElementById('deepStop').hidden = true;
+    document.getElementById('deepGo').disabled = false;
+  });
+}
+
+function openAiModal(){
+  document.getElementById('aiBase').value = aiCfg.base;
+  document.getElementById('aiKey').value = aiCfg.key;
+  document.getElementById('aiModel').value = aiCfg.model;
+  document.getElementById('aiMaxTok').value = aiCfg.maxTok;
+  document.getElementById('aiModelSel').hidden = true;
+  var st = document.getElementById('aiTestStatus');
+  st.textContent = ''; st.className = 'deepstatus';
+  document.getElementById('aiModal').hidden = false;
+}
+
+document.getElementById('openAi').addEventListener('click', openAiModal);
+document.getElementById('openAi2').addEventListener('click', openAiModal);
+document.getElementById('aiClose').addEventListener('click', function(){ document.getElementById('aiModal').hidden = true; });
+document.getElementById('aiModal').addEventListener('click', function(e){ if (e.target === this) this.hidden = true; });
+document.getElementById('aiSave').addEventListener('click', function(){
+  aiCfg.base = document.getElementById('aiBase').value.trim().replace(/\/+$/, '');
+  aiCfg.key = document.getElementById('aiKey').value.trim();
+  aiCfg.model = document.getElementById('aiModel').value.trim();
+  aiCfg.maxTok = parseInt(document.getElementById('aiMaxTok').value, 10) || 8000;
+  aiPersist();
+  refreshAiState();
+  var st = document.getElementById('aiTestStatus');
+  st.textContent = '已保存到本机'; st.className = 'deepstatus ok';
+});
+document.getElementById('aiFetchModels').addEventListener('click', function(){
+  var st = document.getElementById('aiTestStatus');
+  var base = document.getElementById('aiBase').value.trim().replace(/\/+$/, '');
+  var key = document.getElementById('aiKey').value.trim();
+  if (!base || !key) { st.className = 'deepstatus err'; st.textContent = '先填接口地址和 Key'; return; }
+  st.className = 'deepstatus'; st.textContent = '正在读取模型列表…';
+  fetch(base + '/models', {headers: {'Authorization': 'Bearer ' + key}})
+  .then(function(r){
+    if (!r.ok) return r.text().then(function(t){ throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 180)); });
+    return r.json();
+  })
+  .then(function(j){
+    var ids = (j.data || []).map(function(m){ return m.id; }).filter(Boolean);
+    if (!ids.length) throw new Error('列表为空');
+    var sel = document.getElementById('aiModelSel');
+    sel.innerHTML = ids.map(function(x){ return '<option value="' + escAttr(x) + '">' + escHtml(x) + '</option>'; }).join('');
+    sel.hidden = false;
+    if (!document.getElementById('aiModel').value) document.getElementById('aiModel').value = ids[0];
+    sel.onchange = function(){ document.getElementById('aiModel').value = sel.value; };
+    st.className = 'deepstatus ok'; st.textContent = '读到 ' + ids.length + ' 个模型，请在下拉里选一个';
+  })
+  .catch(function(err){
+    st.className = 'deepstatus err';
+    st.textContent = '读取失败：' + err.message + '（确认 proxy.py 已启动，地址和 Key 是否正确）';
+  });
+});
+document.getElementById('deepGo').addEventListener('click', startDeep);
+document.getElementById('deepStop').addEventListener('click', function(){ if (deepAbort) deepAbort.abort(); });
+document.getElementById('deepCopy').addEventListener('click', function(){
+  if (!deepText) { toast('还没有内容'); return; }
+  copyText(deepText, '已复制全文');
+});
+document.getElementById('deepSave').addEventListener('click', function(){
+  if (!deepText) { toast('还没有内容'); return; }
+  var it = {
+    id: Date.now(),
+    ts: new Date().toLocaleString('zh-CN', {hour12:false}),
+    mode: state.mode,
+    kind: 'deep',
+    title: '精写 · ' + deepText.replace(/\s+/g, ' ').slice(0, 18),
+    textZh: deepText,
+    f: null
+  };
+  state.saved.unshift(it);
+  persist();
+  document.getElementById('nbCount').textContent = state.saved.length;
+  toast('已存入词本');
+});
+
+fillDeepSelects();
+syncDeepMode();
+refreshAiState();
 </script>
 </body>
 </html>

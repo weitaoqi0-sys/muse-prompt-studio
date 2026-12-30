@@ -244,7 +244,11 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
       <div class="left">
         <div class="panel">
           <div class="presets-h"><b>精写 · AI 扩写</b><span>写几句想法，补成两千字级镜头规格书</span></div>
-          <label class="flabel" for="deepIdea">立意与想法</label>
+          <label class="flabel">参考图（可选）— 先反推简单描述，再让 AI 精写</label>
+          <div class="deepref" id="deepRefBox"></div>
+          <label class="flabel" for="deepDesc" style="margin-top:10px">参考图反推描述（可改，会和立意一起交给 AI 精写）</label>
+          <textarea id="deepDesc" class="free" style="min-height:86px" placeholder="点上面的「反推描述」自动生成：人物长相、发型服装、构图、姿势、表情、光线、背景、质感；生成后可手动修改。"></textarea>
+          <label class="flabel" for="deepIdea" style="margin-top:10px">立意与想法（写了参考图可留空，或只写动作、时长节奏）</label>
           <textarea id="deepIdea" class="free deep-idea" placeholder="例：9 秒贴脸特写。一个女生先看着镜头，慢慢把视线移向右边，闭一下眼，脸再转侧一些，最后转回来看镜头被切断。要很真实，像手机贴着脸拍。"></textarea>
           <div class="deeprow">
             <div class="mfield" id="deepDurWrap"><label for="deepDur">时长</label><select id="deepDur"></select></div>
@@ -326,6 +330,7 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
       <div class="row2"><input id="aiModel" type="text" placeholder="先点右侧读取，再在下拉里选"><button class="btn" id="aiFetchModels" type="button">读取模型列表</button></div>
       <select id="aiModelSel" style="margin-top:6px" hidden></select>
     </div>
+    <div class="mfield"><label for="aiVisionModel">识图模型（可选，用于精写页「反推参考图」，需支持图片输入；留空则用上面的模型试）</label><input id="aiVisionModel" type="text" placeholder="例如支持 vision 的模型名"></div>
     <div class="mfield"><label for="aiMaxTok">最大输出 tokens</label><input id="aiMaxTok" type="number" min="1000" max="32000" step="500" value="8000"></div>
     <div class="modalacts">
       <button class="btn primary" id="aiSave" type="button">保存</button>
@@ -336,6 +341,7 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
 </div>
 
 <input type="file" id="refFile" accept="image/*" hidden>
+<input type="file" id="deepRefFile" accept="image/*" hidden>
 
 <div id="toast" role="status"></div>
 
@@ -644,7 +650,7 @@ var PRESETS = [
    3) 状态与选区表单
    ===================================================================== */
 var state = {view:'assemble', mode:'video', lang:'zh', fv:defVideo(), fi:defImage(),
-  presetId:'', lib:{q:'', kind:'all', topic:'all', shown:40}, saved:[], refImg:{video:null, image:null}};
+  presetId:'', lib:{q:'', kind:'all', topic:'all', shown:40}, saved:[], refImg:{video:null, image:null}, deepRef:null};
 
 var SCHEMA = {
   video: [
@@ -1415,7 +1421,7 @@ renderNotebook();
 
 /* ===== 精写（AI 扩写） ===== */
 var AI_LS = 'musePromptStudio.ai.v1';
-var aiCfg = {base:'http://127.0.0.1:8787', key:'', model:'', maxTok:8000};
+var aiCfg = {base:'http://127.0.0.1:8787', key:'', model:'', visionModel:'', maxTok:8000};
 try{ var aiRaw = localStorage.getItem(AI_LS); if (aiRaw) { var aiO = JSON.parse(aiRaw); for (var aiK in aiO) { if (aiK in aiCfg) aiCfg[aiK] = aiO[aiK]; } } }catch(e){}
 function aiPersist(){ try{ localStorage.setItem(AI_LS, JSON.stringify(aiCfg)); }catch(e){} }
 function aiConfigured(){ return !!(aiCfg.base && aiCfg.key && aiCfg.model); }
@@ -1454,6 +1460,7 @@ var DEEP_SYS = [
 '【硬性要求】',
 '视频：至少 4 个带百分比的位置描述，至少 3 个带秒数或帧数的时间锚点，至少 6 处「随……改变 / 移动 / 收窄 / 进入画面」这类连续关系句。',
 '图片：不写时间码与帧数，改为「画面分工」写法，写清哪里是主视觉、哪里是次要层次、哪里留空；同样要有百分比位置描述和按皮肤区域的质感差别，末尾同样要负面提示词。',
+'如果用户给了「参考图反推描述」，人物外貌、发型、服装、场景、光线、构图必须与描述完全一致，不要另编或改动；你的任务是把它扩写成完整的镜头规格书，而不是替换它的内容。',
 '篇幅是硬指标，写不够就是不合格：标准档正文不得少于 900 字；精细档不得少于 1800 字；极致档不得少于 2500 字。为了保证写够：把上面 13 项各写成一个独立段落，每段以「小标题：」开头，每段至少 120 到 250 字，写满位置、百分比、变化先后、主次关系、随动细节；写到第 13 项也不能草草收尾，收尾段和负面提示词同样要完整。严禁只写一段两百字的概括，严禁用「等等」「细节丰富」敷衍。',
 '如果用户要求英文版，在中文全部写完之后空一行，输出一行 === ENGLISH VERSION ===，再输出信息量相当的英文版（英文版同样要写够，不能是中文的摘要）。',
 '直接输出提示词正文，不要任何开场白、解释或收尾寒暄。',
@@ -1508,9 +1515,16 @@ function buildDeepUserMsg(){
   lines.push('篇幅档位：' + lenText);
   var ex = document.getElementById('deepExtra').value.trim();
   if (ex) lines.push('补充约束：' + ex);
+  var desc = document.getElementById('deepDesc').value.trim();
+  var idea = document.getElementById('deepIdea').value.trim();
+  if (desc) {
+    lines.push('');
+    lines.push('参考图反推描述（按参考图观察到的内容，成稿必须与之一致）：');
+    lines.push(desc);
+  }
   lines.push('');
   lines.push('我的立意和想法：');
-  lines.push(document.getElementById('deepIdea').value.trim());
+  lines.push(idea || '（未写，请主要依据上面的参考图描述补全整条提示词）');
   return lines.join('\n');
 }
 
@@ -1568,9 +1582,138 @@ function aiStreamOnce(messages, signal){
 
 var DEEP_TARGET = {std:[900, 1300], fine:[1700, 2400], max:[2400, 3500]};
 
+var DEEPREF_LS = 'musePromptStudio.deepref.v1';
+function loadDeepRef(){
+  try { var r = localStorage.getItem(DEEPREF_LS); if (r) { var o = JSON.parse(r); if (o && o.dataUrl) state.deepRef = o; } } catch (e) {}
+}
+function persistDeepRef(){
+  try { if (state.deepRef) localStorage.setItem(DEEPREF_LS, JSON.stringify(state.deepRef)); else localStorage.removeItem(DEEPREF_LS); } catch (e) {}
+}
+var deepRefStatusText = '', deepRefStatusCls = '';
+function setDeepRefStatus(t, cls){ deepRefStatusText = t || ''; deepRefStatusCls = cls || ''; var elx = document.getElementById('deepRefStatus'); if (elx) { elx.textContent = deepRefStatusText; elx.className = 'deepstatus' + (deepRefStatusCls ? ' ' + deepRefStatusCls : ''); } }
+
+function renderDeepRef(){
+  var box = document.getElementById('deepRefBox');
+  if (!box) return;
+  var im = state.deepRef;
+  var h = '<div class="refupload">';
+  h += '<button type="button" class="btn primary refbtn" id="deepRefPick">' + (im ? '更换参考图片…' : '选择参考图片…') + '</button>';
+  if (im) {
+    h += (im.thumb ? '<img class="refthumb" src="' + im.thumb + '" alt="参考图预览">' : '') +
+         '<span class="refmeta">' + escHtml(im.name) + '<br>' + im.w + '×' + im.h + ' · ' + Math.max(1, Math.round(im.size / 1024)) + ' KB</span>' +
+         '<button type="button" class="btn" id="deepRefAnalyze">反推描述</button>' +
+         '<button type="button" class="btn refclear" id="deepRefClear">移除</button>';
+  } else {
+    h += '<span class="refmeta">支持 JPG / PNG / WebP，图片只存在本机浏览器；点「反推描述」会让识图模型写一段简单描述。</span>';
+  }
+  h += '</div>';
+  if (deepRefStatusText) h += '<div class="deepstatus' + (deepRefStatusCls ? ' ' + deepRefStatusCls : '') + '" id="deepRefStatus" style="margin-top:6px">' + escHtml(deepRefStatusText) + '</div>';
+  else h += '<div class="deepstatus" id="deepRefStatus" style="margin-top:6px"></div>';
+  box.innerHTML = h;
+}
+
+function deepRefFileChanged(){
+  var inp = document.getElementById('deepRefFile');
+  var file = inp.files && inp.files[0];
+  inp.value = '';
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { toast('请选择图片文件'); return; }
+  var fr = new FileReader();
+  fr.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      var sc = Math.min(1, 768 / Math.max(w, h));
+      var cw = Math.max(1, Math.round(w * sc)), chh = Math.max(1, Math.round(h * sc));
+      var cv = document.createElement('canvas'); cv.width = cw; cv.height = chh;
+      cv.getContext('2d').drawImage(img, 0, 0, cw, chh);
+      var dataUrl = '';
+      try { dataUrl = cv.toDataURL('image/jpeg', 0.86); } catch (e) { dataUrl = fr.result; }
+      var sc2 = Math.min(1, 220 / Math.max(w, h));
+      var cw2 = Math.max(1, Math.round(w * sc2)), ch2 = Math.max(1, Math.round(h * sc2));
+      var cv2 = document.createElement('canvas'); cv2.width = cw2; cv2.height = ch2;
+      cv2.getContext('2d').drawImage(img, 0, 0, cw2, ch2);
+      var thumb = '';
+      try { thumb = cv2.toDataURL('image/jpeg', 0.8); } catch (e2) { thumb = dataUrl; }
+      state.deepRef = {name: file.name, size: file.size, w: w, h: h, dataUrl: dataUrl, thumb: thumb};
+      persistDeepRef();
+      setDeepRefStatus('已选图：' + file.name + '，现在可以点「反推描述」', '');
+      renderDeepRef();
+    };
+    img.onerror = function(){ toast('这张图片读不出来，换一张试试'); };
+    img.src = fr.result;
+  };
+  fr.onerror = function(){ toast('读取文件失败'); };
+  fr.readAsDataURL(file);
+}
+
+var deepRefBusy = false;
+function analyzeDeepRef(){
+  if (deepRefBusy) return;
+  if (!state.deepRef) { toast('先选一张参考图'); return; }
+  if (!aiConfigured()) { openAiModal(); setDeepRefStatus('先在接口设置里配好 Key 和模型', 'err'); return; }
+  var vm = (aiCfg.visionModel || '').trim() || aiCfg.model;
+  deepRefBusy = true;
+  setDeepRefStatus('正在用 ' + vm + ' 分析参考图…', '');
+  renderDeepRef();
+  var body = {
+    model: vm,
+    messages: [{role: 'user', content: [
+      {type: 'text', text: '请用平实、具体的中文描述这张图，供后续写视频或图片生成提示词使用。只输出描述本身，150 到 250 字，不分点、不加标题。必须写清：① 人物：性别、年龄段、发型发色、脸型与五官特点、妆感、肤色、服装与配饰；② 景别与构图：镜头离人物多远、人物在画面中的位置与朝向、身体姿态、手部动作；③ 表情与视线方向；④ 光线：光源方向、软硬、色温、阴影落在哪里；⑤ 背景：环境、颜色、是否虚化；⑥ 画面质感：像手机实拍还是棚拍，画面大致是竖构图还是横构图。只描述看到的，不要夸赞，不要写提示词套话。'},
+      {type: 'image_url', image_url: {url: state.deepRef.dataUrl}}
+    ]}],
+    temperature: 0.4,
+    max_tokens: 800,
+    stream: false
+  };
+  fetch(aiCfg.base + '/chat/completions', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + aiCfg.key},
+    body: JSON.stringify(body)
+  })
+  .then(function(res){
+    if (!res.ok) return res.text().then(function(t){ throw new Error('HTTP ' + res.status + ' ' + t.slice(0, 200)); });
+    return res.json();
+  })
+  .then(function(j){
+    var c = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+    if (c && typeof c !== 'string') c = JSON.stringify(c);
+    c = (c || '').trim();
+    if (!c) throw new Error('模型没有返回描述');
+    document.getElementById('deepDesc').value = c;
+    setDeepRefStatus('反推完成，共 ' + c.length + ' 字，可以直接改，然后点「生成提示词」', 'ok');
+  })
+  .catch(function(err){
+    var msg = (err && err.message) || String(err);
+    if (/Failed to fetch|NetworkError|Load failed|CORS/i.test(msg)) msg = '请求没发出去：确认 proxy.py 在运行、接口地址正确';
+    setDeepRefStatus('反推失败：' + msg + ' —— 当前模型可能不支持图片输入，到「接口设置」填一个识图模型再试', 'err');
+  })
+  .then(function(){ deepRefBusy = false; renderDeepRef(); });
+}
+
+(function(){
+  var box = document.getElementById('deepRefBox');
+  box.addEventListener('click', function(e){
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'deepRefPick') { document.getElementById('deepRefFile').click(); }
+    else if (b.id === 'deepRefAnalyze') { analyzeDeepRef(); }
+    else if (b.id === 'deepRefClear') {
+      state.deepRef = null;
+      try { localStorage.removeItem(DEEPREF_LS); } catch (e2) {}
+      setDeepRefStatus('已移除参考图', '');
+      renderDeepRef();
+    }
+  });
+  document.getElementById('deepRefFile').addEventListener('change', deepRefFileChanged);
+})();
+
+
+
 function startDeep(){
   var idea = document.getElementById('deepIdea').value.trim();
-  if (!idea) { toast('先写几句你的想法'); document.getElementById('deepIdea').focus(); return; }
+  var desc0 = document.getElementById('deepDesc').value.trim();
+  if (!idea && !desc0) { toast('写几句想法，或先上传参考图并点「反推描述」'); document.getElementById('deepIdea').focus(); return; }
   if (!aiConfigured()) { openAiModal(); setDeepStatus('还没配置接口，填好 Key 和模型再生成', 'err'); return; }
   if (deepAbort) { try{ deepAbort.abort(); }catch(e){} }
   deepAbort = new AbortController();
@@ -1631,6 +1774,7 @@ function openAiModal(){
   document.getElementById('aiBase').value = aiCfg.base;
   document.getElementById('aiKey').value = aiCfg.key;
   document.getElementById('aiModel').value = aiCfg.model;
+  document.getElementById('aiVisionModel').value = aiCfg.visionModel || '';
   document.getElementById('aiMaxTok').value = aiCfg.maxTok;
   document.getElementById('aiModelSel').hidden = true;
   var st = document.getElementById('aiTestStatus');
@@ -1646,6 +1790,7 @@ document.getElementById('aiSave').addEventListener('click', function(){
   aiCfg.base = document.getElementById('aiBase').value.trim().replace(/\/+$/, '');
   aiCfg.key = document.getElementById('aiKey').value.trim();
   aiCfg.model = document.getElementById('aiModel').value.trim();
+  aiCfg.visionModel = document.getElementById('aiVisionModel').value.trim();
   aiCfg.maxTok = parseInt(document.getElementById('aiMaxTok').value, 10) || 8000;
   aiPersist();
   refreshAiState();
@@ -1704,6 +1849,8 @@ document.getElementById('deepSave').addEventListener('click', function(){
 fillDeepSelects();
 syncDeepMode();
 refreshAiState();
+loadDeepRef();
+renderDeepRef();
 </script>
 </body>
 </html>

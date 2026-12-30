@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muse 提示词装配台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230e6e63'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23fcfcf9' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23fcfcf9'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#e9ece7; --paper:#fcfcf9; --ink:#16211e; --ink2:#46534f; --ink3:#7d8a85;
+  --line:#d2d9d2; --teal:#0e6e63; --teal-soft:#e2eeeb; --amber:#a85a12; --amber-soft:#f6ecdf;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+[hidden]{display:none !important}
+
+/* ===== 顶栏 ===== */
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:9px 20px;background:rgba(252,252,249,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand svg{flex:0 0 22px}
+.brand b{font-family:"Noto Serif SC","Songti SC",SimSun,serif;font-size:17px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.tabs{display:flex;gap:2px;margin-left:6px}
+.tabs button{border:0;background:none;padding:8px 12px;font-size:13px;color:var(--ink3);cursor:pointer;border-bottom:2px solid transparent;min-height:36px}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--teal);font-weight:700}
+.tabs .cnt{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--teal);margin-left:5px}
+.modeswitch{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--paper)}
+.modeswitch button{border:0;background:none;padding:7px 16px;font-size:13px;color:var(--ink2);cursor:pointer;min-height:34px}
+.modeswitch button.on{background:var(--teal);color:#fff;font-weight:600}
+@media (max-width:720px){
+  .top{padding:8px 12px;gap:8px 12px}
+  .modeswitch{margin-left:0;order:3;width:100%}
+  .modeswitch button{flex:1}
+  .tabs{order:4;width:100%;margin-left:0;overflow-x:auto}
+  .tabs button{flex:1;white-space:nowrap}
+}
+
+/* ===== 主区 ===== */
+main{max-width:1300px;margin:0 auto;padding:16px 20px 90px}
+@media (max-width:720px){main{padding:12px 12px 96px}}
+
+/* ===== 装配台布局 ===== */
+.assemble{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:26px;align-items:start}
+@media (max-width:1000px){.assemble{grid-template-columns:1fr;gap:18px}}
+
+/* 预设 */
+.presets{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:12px 14px 14px;margin-bottom:14px}
+.presets-h{display:flex;align-items:baseline;gap:10px;margin-bottom:9px}
+.presets-h b{font-size:13px;letter-spacing:.02em}
+.presets-h span{font-size:12px;color:var(--ink3)}
+.preset-list{display:flex;flex-wrap:wrap;gap:7px}
+.pchip{border:1px dashed #b9c6bd;background:transparent;color:var(--ink2);font-size:13px;padding:5px 11px;border-radius:3px;cursor:pointer;min-height:32px}
+.pchip:hover{border-color:var(--teal);color:var(--teal)}
+.pchip.on{background:var(--amber-soft);border:1px solid var(--amber);color:var(--amber);font-weight:600}
+@media (max-width:720px){.pchip{min-height:44px}}
+
+/* 控制区 */
+.controls{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:4px 16px 16px}
+.sec{padding:4px 0 2px}
+.sec + .sec{border-top:1px solid var(--line)}
+.sechead{display:flex;align-items:baseline;gap:10px;padding:11px 0 4px}
+.secnum{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:12px;font-weight:700;color:var(--amber);flex:0 0 22px}
+.sectitle{font-size:14px;font-weight:700;letter-spacing:.02em}
+.sechint{font-size:12px;color:var(--ink3);min-width:0}
+.row{display:flex;gap:10px;padding:6px 0;align-items:flex-start}
+.rowlabel{flex:0 0 66px;font-size:12px;color:var(--ink3);padding-top:6px;line-height:1.4}
+.opts{display:flex;flex-wrap:wrap;gap:6px;min-width:0;flex:1}
+.chip{border:1px solid var(--line);background:var(--paper);color:var(--ink2);font-size:13px;line-height:1.35;padding:5px 10px;border-radius:3px;cursor:pointer;min-height:32px}
+.chip:hover{border-color:#9db3ab;color:var(--ink)}
+.chip.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.chip.neg.on{background:var(--amber);border-color:var(--amber)}
+.free{flex:1;min-width:0;border:1px solid var(--line);background:#fff;font-size:14px;padding:7px 9px;border-radius:3px;font-family:inherit;color:var(--ink);width:100%}
+textarea.free{min-height:58px;resize:vertical;line-height:1.55}
+.free:focus{outline:2px solid var(--teal-soft);border-color:var(--teal)}
+@media (max-width:720px){
+  .row{flex-direction:column;gap:5px}
+  .rowlabel{padding-top:0}
+  .chip,.pchip{min-height:44px}
+  .controls{padding:4px 12px 14px}
+}
+
+/* ===== 输出面板 ===== */
+.output{position:sticky;top:62px;align-self:start;background:var(--paper);border:1px solid #bfcbc3;border-radius:4px;overflow:hidden}
+.outbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.langtabs{display:flex;gap:2px}
+.langtabs button{border:0;background:none;font-size:13px;color:var(--ink3);padding:6px 10px;cursor:pointer;border-bottom:2px solid transparent;min-height:34px}
+.langtabs button.on{color:var(--ink);border-bottom-color:teal;font-weight:700;border-bottom:2px solid var(--teal)}
+.act{margin-left:auto;display:flex;gap:6px}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink2);font-size:13px;padding:6px 12px;border-radius:3px;cursor:pointer;min-height:34px}
+.btn:hover{border-color:var(--teal);color:var(--teal)}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.btn.primary:hover{background:#0b5b52;color:#fff}
+.sheet{padding:14px 16px 16px;max-height:calc(100vh - 210px);overflow:auto;font-family:ui-monospace,"Cascadia Mono",Consolas,"Microsoft YaHei",monospace;font-size:13px;line-height:1.8;white-space:pre-wrap;word-break:break-word;background:
+  repeating-linear-gradient(to bottom,transparent 0,transparent 25px,rgba(14,110,99,.045) 25px,rgba(14,110,99,.045) 26px);
+}
+.blk{margin-bottom:11px}
+.blk:last-child{margin-bottom:0}
+.blk .tag{display:inline-block;color:var(--teal);font-weight:700;margin-right:4px}
+.blk.neg .tag{color:var(--amber)}
+.blk.neg .txt{color:#6b4a2a}
+.divider{margin:14px 0 12px;padding-top:10px;border-top:1px dashed #c4cfc6;display:flex;align-items:center;gap:8px;font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--ink3);letter-spacing:.08em}
+.outfoot{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--ink3);flex-wrap:wrap}
+.outfoot .grow{flex:1;min-width:0}
+.outfoot .btn{min-height:32px}
+@media (max-width:1000px){
+  .output{position:static}
+  .sheet{max-height:340px}
+}
+.mobilejump{display:none}
+@media (max-width:1000px){
+  .mobilejump{display:flex;position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:40;box-shadow:0 8px 22px rgba(10,40,35,.22)}
+  .mobilejump button{border:0;background:var(--teal);color:#fff;font-size:14px;font-weight:600;padding:12px 20px;border-radius:26px;cursor:pointer;min-height:46px}
+}
+
+/* ===== 词库 / 词本 ===== */
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:14px 16px}
+.libsearch{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.libsearch input{flex:1 1 240px;min-width:0;border:1px solid var(--line);background:#fff;padding:9px 11px;font-size:16px;border-radius:3px;font-family:inherit;color:var(--ink)}
+.libsearch input:focus{outline:2px solid var(--teal-soft);border-color:var(--teal)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.resultmeta{font-size:12px;color:var(--ink3);margin:10px 0 6px}
+.libitem{border-top:1px solid var(--line);padding:10px 0}
+.libitem:first-child{border-top:0}
+.libhead{display:flex;gap:10px;align-items:baseline;width:100%;border:0;background:none;padding:4px 0;cursor:pointer;text-align:left;color:var(--ink);font-family:inherit;min-height:36px}
+.libhead .t{font-size:14px;font-weight:600;flex:1;min-width:0;line-height:1.5}
+.libhead .m{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--ink3);white-space:nowrap}
+.libhead .k{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;background:var(--teal-soft);color:var(--teal);font-weight:600;margin-right:6px;vertical-align:2px}
+.libhead .k.img{background:var(--amber-soft);color:var(--amber)}
+.libtags{font-size:12px;color:var(--ink3);padding-left:0;margin:2px 0 0}
+.libbody{padding:10px 0 6px}
+.libpre{background:#f4f6f2;border:1px solid var(--line);border-left:3px solid var(--teal);padding:10px 12px;font-family:ui-monospace,Consolas,"Microsoft YaHei",monospace;font-size:12.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;margin:0 0 10px}
+.libpre[lang="en"]{border-left-color:var(--amber)}
+.libacts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.libmore{display:block;margin:14px auto 0}
+.empty{font-size:13px;color:var(--ink3);padding:26px 4px;text-align:center;border:1px dashed var(--line);border-radius:4px}
+.nbtool{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.nbcard{border:1px solid var(--line);border-radius:4px;padding:11px 13px;margin-bottom:9px;background:#fff}
+.nbcard h4{margin:0 0 4px;font-size:14px;font-weight:700}
+.nbcard .nbm{font-size:12px;color:var(--ink3);margin-bottom:8px}
+.nbcard .nbacts{display:flex;gap:6px;flex-wrap:wrap}
+.nbpre{font-family:ui-monospace,Consolas,"Microsoft YaHei",monospace;font-size:12px;color:var(--ink2);white-space:pre-wrap;word-break:break-word;background:#f4f6f2;padding:8px 10px;border-radius:2px;margin:0 0 8px;max-height:120px;overflow:hidden}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,10px);background:#14211e;color:#fff;font-size:13px;padding:9px 16px;border-radius:4px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#0e6e63"/><circle cx="16" cy="16" r="8" fill="none" stroke="#fcfcf9" stroke-width="2.4"/><circle cx="16" cy="16" r="2.6" fill="#fcfcf9"/></svg>
+    <b>Muse 提示词装配台</b>
+  </div>
+  <nav class="tabs" aria-label="视图">
+    <button data-view="assemble" class="on">装配台</button>
+    <button data-view="library">参考词库</button>
+    <button data-view="notebook">我的词本<span class="cnt" id="nbCount">0</span></button>
+  </nav>
+  <div class="modeswitch" role="group" aria-label="生成类型">
+    <button data-mode="video" class="on">视频</button>
+    <button data-mode="image">图片</button>
+  </div>
+</header>
+
+<main>
+  <!-- ===== 视图：装配台 ===== -->
+  <section id="view-assemble">
+    <div class="assemble">
+      <div class="left">
+        <div class="presets">
+          <div class="presets-h"><b>场景预设</b><span>选一个最接近的，参数全部填好</span></div>
+          <div class="preset-list" id="presetList"></div>
+        </div>
+        <div class="controls" id="controls"></div>
+      </div>
+      <aside class="output" id="outputPanel" aria-live="polite">
+        <div class="outbar">
+          <div class="langtabs" role="tablist" aria-label="输出语言">
+            <button data-lang="zh" class="on">中文</button>
+            <button data-lang="en">English</button>
+            <button data-lang="both">双语</button>
+          </div>
+          <div class="act">
+            <button class="btn primary" id="copyPrompt">复制提示词</button>
+            <button class="btn" id="copyNeg">复制负面</button>
+          </div>
+        </div>
+        <div class="sheet" id="sheet"></div>
+        <div class="outfoot">
+          <span class="grow" id="metaCount"></span>
+          <button class="btn" id="saveBtn">存入词本</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===== 视图：参考词库 ===== -->
+  <section id="view-library" hidden>
+    <div class="panel">
+      <div class="libsearch">
+        <input id="libQ" type="search" placeholder="搜标题、标签或正文关键词，例如：地铁 / 变装 / 胶片" autocomplete="off">
+      </div>
+      <div class="filters" id="libKind"></div>
+      <div class="filters" id="libTopic"></div>
+      <div class="resultmeta" id="libMeta"></div>
+      <div id="libList"></div>
+      <button class="btn libmore" id="libMore" hidden>再显示 40 条</button>
+    </div>
+  </section>
+
+  <!-- ===== 视图：我的词本 ===== -->
+  <section id="view-notebook" hidden>
+    <div class="panel">
+      <div class="nbtool">
+        <button class="btn" id="nbExport">导出为 JSON</button>
+        <button class="btn" id="nbClear">清空词本</button>
+        <span style="font-size:12px;color:var(--ink3);align-self:center">词本保存在这台电脑的浏览器里，换浏览器或清缓存会丢，重要内容记得导出。</span>
+      </div>
+      <div id="nbList"></div>
+    </div>
+  </section>
+</main>
+
+<div class="mobilejump"><button type="button" id="jumpOut">查看生成结果</button></div>
+
+<div id="toast" role="status"></div>
+
+<script>
+/* =====================================================================
+   1) 选项数据：每个选项 {v 值, l 中文标签, zh 中文短语, en 英文短语}
+   ===================================================================== */
+function O(v,l,zh,en,x){var o={v:v,l:l,zh:zh,en:en}; if(x){for(var k in x){o[k]=x[k];}} return o;}
+
+var OPT = {};
+
+OPT.dur = [
+  O(5,'5 秒','5 秒','5 seconds'),
+  O(8,'8 秒','8 秒','8 seconds'),
+  O(10,'10 秒','10 秒','10 seconds'),
+  O(15,'15 秒','15 秒','15 seconds'),
+  O(20,'20 秒','20 秒','20 seconds'),
+  O(30,'30 秒','30 秒','30 seconds')
+];
+
+OPT.ratio = [
+  O('9:16','9:16 竖屏','9:16 竖屏','9:16 vertical'),
+  O('16:9','16:9 横屏','16:9 横屏','16:9 horizontal'),
+  O('3:4','3:4 竖屏','3:4 竖屏','3:4 vertical'),
+  O('4:3','4:3 横屏','4:3 横屏','4:3 horizontal'),
+  O('1:1','1:1 方形','1:1 方形','1:1 square')
+];
+
+OPT.fps = [
+  O(24,'24 fps','24fps','24 fps'),
+  O(30,'30 fps','30fps','30 fps')
+];
+
+OPT.style = [
+  O('phone','手机实拍',
+    '写实真人手机直出质感：画面明亮通透，干净的 HDR 动态范围，肤色白皙健康，景深深、背景环境清晰可读，全片只有一处主光源，无胶片颗粒，无杂志修图感，背景里保留日常生活的杂物与真实陈设。',
+    'Real-world phone-shot realism: bright and translucent image, clean HDR, fair healthy skin, deep depth of field with legible surroundings, one single key light, no film grain, no magazine retouching, everyday clutter kept in the background.'),
+  O('cinematic','电影感',
+    '电影剧照质感：浅景深与柔和光比，讲究的冷暖互补色调，轻微胶片颗粒，暗部保留细节，画面有明确的前景、主体与纵深层次。',
+    'Cinematic film-still look: shallow depth of field with soft contrast, a deliberate complementary warm-cool grade, subtle grain, detailed shadows, clear foreground, subject and depth layers.'),
+  O('editorial','时尚棚拍',
+    '时尚杂志大片质感：干净利落的主光加一道清晰轮廓光，皮肤保留真实纹理与滚动的高光，微距级细节，背景干净克制，精致但不塑料。',
+    'High-fashion editorial look: crisp key light with a clean rim light, real skin texture with moving highlights, macro-level detail, a clean restrained backdrop, polished but never plastic.'),
+  O('film','胶片',
+    '35mm 胶片质感：细腻均匀的颗粒覆盖全画面，高光有柔和溢出，低饱和偏暖的色调，轻微暗角，直闪或自然光。',
+    '35 mm film look: fine uniform grain across the frame, soft halation in the highlights, low-saturation warm palette, slight vignette, on-camera flash or available light.'),
+  O('retro','80/90 年代录像',
+    '80/90 年代录像带质感：柔焦、轻微拖影、暖黄褪色、对比度偏低，画面带模拟信号噪点，满满怀旧生活气息。',
+    '80s and 90s videotape look: soft focus, light smearing, faded warm yellow, low contrast, analog noise, nostalgic everyday feel.'),
+  O('doc','纪实',
+    '纪实摄影质感：只用现场可用光，自然抓拍，没有摆拍痕迹，构图略松散，保留现场的真实动势。',
+    'Documentary realism: available light only, candid framing, unstaged gestures, loose composition, real ambient movement.'),
+  O('oriental','古风东方',
+    '东方古风质感：柔光漫射，衣袂与发丝有丝绸般的流动感，低饱和青绿与赭石色调，水墨般的空气感与留白。',
+    'Classical Chinese aesthetic: diffused soft light, silk-like flow in sleeves and hair, low-saturation celadon and ochre palette, ink-wash air and negative space.')
+];
+
+OPT.who = [
+  O('womanYoung','年轻女性（东亚，约 24 岁）','一位年轻成年东亚女性，约 24 岁','a young adult East Asian woman in her mid-twenties',{subj:'she'}),
+  O('manYoung','年轻男性（东亚，约 26 岁）','一位年轻成年东亚男性，约 26 岁','a young adult East Asian man in his mid-twenties',{subj:'he'}),
+  O('womanMid','三十出头的女性（东亚）','一位三十出头的东亚女性','an East Asian woman in her early thirties',{subj:'she'}),
+  O('manMid','三十出头的男性（东亚）','一位三十出头的东亚男性','an East Asian man in his early thirties',{subj:'he'})
+];
+
+OPT.face = [
+  O('soft','清透淡颜','鹅蛋脸，眉形舒展，深色杏眼','an oval face, relaxed brows and dark almond eyes'),
+  O('sharp','立体浓颜','清晰的下颌线，高鼻梁，眼窝深邃','a defined jawline, a high nose bridge and deep-set eyes'),
+  O('round','幼态圆脸','圆脸，颊部饱满，圆眼睛','a round face, full cheeks and round eyes'),
+  O('rugged','硬朗','棱角分明，剑眉，目光沉稳','angular features, strong brows and a steady gaze')
+];
+
+OPT.hair = [
+  O('longBlack','黑长直','黑色及腰长直发，中分','waist-length straight black hair, centre-parted'),
+  O('wavyChestnut','栗棕大波浪','栗棕色大波浪长发','long chestnut-brown waves'),
+  O('highPony','黑色高马尾','黑色高马尾，轻薄刘海，脸侧几缕碎发','a black high ponytail with a wispy fringe and loose strands at the temple'),
+  O('bob','齐肩短发','齐肩的黑色短发','a shoulder-length black bob'),
+  O('lowBun','低丸子头','松散的低丸子头，几缕碎发垂在耳边','a loose low bun with a few strands falling by the ear'),
+  O('maleSoft','微分碎盖','黑色微分碎盖短发','soft textured short black hair'),
+  O('maleCrop','利落短寸','利落的短寸','a neat short crop')
+];
+
+OPT.skin = [
+  O('bare','素颜','素颜，皮肤保留真实毛孔与细小绒毛，鼻梁和锁骨有自然的高光','bare face, real pores and fine vellus hair, natural highlights on the nose bridge and collarbone'),
+  O('light','淡妆','淡妆，底妆轻薄，唇色自然','light makeup, a thin base and natural lip colour'),
+  O('full','精致全妆','精致全妆，清晰眼线、卷翘睫毛、玫瑰色脸颊','polished full makeup with defined liner, curled lashes and rosy cheeks'),
+  O('flawed','真实肌理（有瑕疵）','真实肌理：轻微痘印、肤色略有不均，全程不做磨皮','unretouched skin: faint blemishes and slightly uneven tone, no smoothing at all')
+];
+
+OPT.outfit = [
+  O('whiteTee','白T恤 + 浅灰针织开衫','白色短袖 T 恤外搭浅灰针织开衫','a white tee under a light grey knit cardigan'),
+  O('blueShirt','浅蓝衬衫 + 灰包臀裙','浅蓝色长袖衬衫扎进灰色包臀短裙，黑色尖头高跟鞋','a light blue shirt tucked into a grey pencil skirt, black pointed heels'),
+  O('silkDress','浅杏色雪纺连衣裙','浅杏色雪纺连衣裙，波浪圆领，收腰长裙','a light apricot chiffon dress with a scalloped round neck and a cinched waist'),
+  O('hoodie','灰卫衣 + 牛仔裤','灰色连帽卫衣配水洗牛仔裤','a grey hoodie and washed jeans'),
+  O('trench','米色风衣','米色风衣内搭黑色高领','a beige trench coat over a black turtleneck'),
+  O('blackSuit','黑色西装','黑色合身西装外套','a tailored black blazer'),
+  O('slipDress','黑色吊带长裙','黑色细吊带长裙','a long black slip dress'),
+  O('hanfu','月白汉服','月白色交领汉服，广袖','a moon-white cross-collar hanfu with wide sleeves')
+];
+
+OPT.acc = [
+  O('none','无','不戴多余配饰','no extra accessories'),
+  O('necklace','细银项链','一条细银项链','a thin silver necklace'),
+  O('glasses','黑框眼镜','黑框眼镜','black-framed glasses'),
+  O('pearl','珍珠耳钉','一对珍珠耳钉','a pair of pearl stud earrings'),
+  O('bag','黑色单肩包','黑色单肩包','a black shoulder bag'),
+  O('lanyard','挂绳工牌','胸前挂绳工牌','a lanyard with an ID badge')
+];
+
+OPT.ref = [
+  O('none','不用参考图','',''),
+  O('photo','附人物参考照片','人物身份以所附参考照片为准：五官、脸型、发型以照片为准，每个镜头保持同一张脸。','Identity is locked to the attached reference photo: same face, features and hair in every shot.'),
+  O('firstFrame','附首帧图','以所附首帧图作为第 0 帧，人物外貌与服装全程沿用首帧。','The attached image is frame 0; keep the same person and outfit throughout.')
+];
+
+OPT.place = [
+  O('subwayCar','地铁车厢','地铁车厢里，白色内壁与金属扶手立柱，车门边有黄黑警示条，车厢里有零星乘客，或坐或站、低头看手机','inside a subway car with white wall panels and metal poles, warning strips by the doors, a few passengers sitting or standing, heads down on their phones'),
+  O('subwayPlatform','地铁站台','地铁站台，浅灰石材地面，玻璃屏蔽门与站名牌，顶灯冷白','a subway platform with pale grey stone flooring, glass platform doors and station signs under cool-white ceiling lights'),
+  O('cafeWindow','咖啡馆窗边','咖啡馆靠窗的木桌，窗外街景虚化，桌上放着一杯拿铁','a wooden table by the window in a cafe, the street softly blurred outside, a latte on the table'),
+  O('dinnerTable','餐桌对面','暖色吊灯下的餐桌，桌上摆着碗碟和两杯汽水','a dining table under a warm pendant lamp, bowls, plates and two glasses of soda on it'),
+  O('neonStreet','夜晚霓虹街道','夜晚的城市街道，两侧是霓虹招牌和便利店的灯光','a city street at night, neon shop signs and convenience-store light on both sides'),
+  O('seaside','海边日落','海边沙滩，日落时分的海面，远处有海鸥飞过','a beach at sunset, the sea glowing, gulls crossing in the distance'),
+  O('campus','校园林荫道','校园林荫道，两侧是梧桐和老教学楼','a tree-lined campus avenue with plane trees and old teaching buildings on both sides'),
+  O('rooftop','城市天台','城市天台，身后是深蓝夜空和零星亮灯的高楼','a city rooftop with a deep-blue night sky and scattered lit towers behind'),
+  O('store','便利店门口','便利店门口，玻璃门透出暖光，货架整齐','outside a convenience store, warm light through the glass door, neat shelves inside'),
+  O('bedroom','卧室书桌旁','卧室书桌旁，台灯、书本和贴满贴纸的墙面','beside a desk in a bedroom, a lamp, books and a wall covered in stickers'),
+  O('escalator','商场扶梯','商场中庭的扶梯，玻璃护栏与层层灯光','an escalator in a mall atrium, glass railings and layered lights'),
+  O('park','公园草坪','公园草坪，远处有树影和散步的人','a park lawn with tree shadows and strolling people in the distance'),
+  O('car','车内副驾','汽车副驾驶座，车窗外的夜景在流动','the passenger seat of a car, city lights sliding past the window'),
+  O('kitchen','现代厨房','紧凑的现代厨房，浅灰石纹墙面，水槽上方有一扇窗','a compact modern kitchen with a pale stone-pattern wall and a window above the sink'),
+  O('gym','健身房','健身房器械区，镜面墙与顶部灯带','the weight area of a gym, mirror walls and overhead light strips'),
+  O('library','图书馆','图书馆靠窗的书架旁，木质长桌与暖光台灯','by the window shelves in a library, long wooden tables and warm desk lamps'),
+  O('studio','纯色影棚','纯灰色无缝影棚背景，纸背景自然垂落','a seamless grey studio backdrop, the paper falling naturally to the floor')
+];
+
+OPT.light = [
+  O('morning','清晨柔光','清晨的柔和侧光，色温偏暖','soft morning side light, warm in tone'),
+  O('noon','正午日光','正午的自然日光，光比清晰','midday daylight with crisp contrast'),
+  O('afternoon','午后斜阳','午后的斜阳，暖调，窗影落在地面','afternoon slanting sun, warm, window shadows falling across the floor'),
+  O('golden','黄金时刻逆光','黄金时刻的逆光，发丝和肩线有一圈暖色光晕','golden-hour backlight, a warm glow along the hair and shoulders'),
+  O('blue','蓝调时刻','蓝调时刻，天光冷蓝，室内灯刚刚亮起','blue hour, cool sky light with indoor lamps just switched on'),
+  O('neon','夜晚霓虹','夜晚霓虹，招牌的洋红与青色成为主光','night neon, magenta and cyan sign light acting as the key'),
+  O('warmIndoor','室内暖光','室内暖光，单一主灯从左上方打下','warm indoor light, one key lamp from the upper left'),
+  O('coolIndoor','室内冷白顶灯','室内冷白顶灯，照明均匀明亮','cool-white ceiling light, even and bright'),
+  O('studioSoft','影棚柔光','影棚柔光箱主光加一道轮廓光，光比干净','studio softbox key with a clean rim light, tidy contrast')
+];
+
+OPT.camHeight = [
+  O('eye','平视','平视机位','eye level'),
+  O('low','略低仰拍','略低机位微微仰拍','slightly low angle looking up'),
+  O('high','略高俯拍','略高机位俯拍','slightly high angle looking down'),
+  O('side','侧前方','侧前方机位','three-quarter front angle')
+];
+
+OPT.shotSize = [
+  O('closeup','特写（脸部满画）','特写，脸部充满画面','an extreme close-up with the face filling the frame'),
+  O('mediumClose','近景（胸以上）','近景，拍到胸部以上','a medium close-up, chest up'),
+  O('medium','中景（腿以上）','中景，拍到大腿以上','a medium shot, thighs up'),
+  O('mediumFull','中全景','中全景，拍到膝盖附近','a medium-wide shot down to the knees'),
+  O('full','全景（全身）','全景，全身入画','a full shot with the whole body in frame')
+];
+
+OPT.move = [
+  O('static','固定机位','全程固定机位，不推不摇','locked-off static camera throughout'),
+  O('pushIn','缓慢推进','镜头缓慢匀速向前推进','a slow steady push-in'),
+  O('pullOut','缓慢拉远','镜头缓慢向后拉远','a slow pull-back'),
+  O('follow','手持跟随','手持跟随拍摄，带轻微的走路晃动','handheld follow with natural walking sway'),
+  O('orbit','缓慢环绕','镜头绕人物缓慢环绕','a slow orbit around the subject'),
+  O('whip','卡点甩镜','卡着音乐重拍做一次快速甩镜横移','a quick whip-pan landing on the beat'),
+  O('tiltUp','缓慢上摇','镜头自下而上缓慢上摇','a slow tilt up from bottom to top')
+];
+
+OPT.lens = [
+  O('wide','广角 24mm','广角 24mm，透视明显','a 24 mm wide angle with strong perspective'),
+  O('std','标准 35mm','标准 35mm，接近人眼视角','a 35 mm lens close to natural vision'),
+  O('portrait','人像 85mm','85mm 人像焦段，背景压缩虚化','an 85 mm portrait lens with compressed, blurred background')
+];
+
+OPT.device = [
+  O('phone','手机手持','手机竖持拍摄','shot handheld on a phone'),
+  O('gimbal','微单 + 稳定器','微单配稳定器拍摄','shot on a mirrorless camera on a gimbal'),
+  O('tripod','三脚架固定','三脚架固定机位','shot on a locked tripod')
+];
+
+OPT.audio = [
+  O('ambient','仅现场环境声','仅保留现场环境声，无配乐、无旁白','ambient sound only, no music and no voice-over'),
+  O('quiet','近乎安静','几乎安静，只有轻微的环境底噪和衣物摩擦声','near-silent, only faint room tone and cloth rustle'),
+  O('soft','轻器乐铺底','轻柔的器乐铺底，音量很低，不盖住环境声','a soft instrumental bed at low volume under the ambience'),
+  O('beat','强节奏卡点','节奏清晰的卡点音乐，动作和镜头切点都压在重拍上','beat-driven music with every action and cut landing on the downbeat'),
+  O('dialogue','含人声对白','有人声对白，口型与台词严格对齐，普通话','spoken dialogue with lip movement matched to the line, Mandarin')
+];
+
+OPT.beat = [
+  O('standLook','站着看镜头','站着不动，看向镜头','stands still, looking into the camera'),
+  O('phoneDown','低头看手机','低头看手机屏幕','glances down at the phone screen'),
+  O('sideGaze','侧身望远处','侧身站着，望向远处','stands sideways and gazes into the distance'),
+  O('walkIn','推门走进来','推门走进画面，朝镜头走来','walks in through the door toward the camera'),
+  O('sitSway','坐着轻晃','坐在原位轻轻晃动身体','sits in place and sways gently'),
+  O('lookUp','抬头看镜头微笑','抬头看向镜头，浅浅一笑','looks up into the camera with a soft smile'),
+  O('tuckHair','把碎发拨到耳后','把脸侧的碎发拨到耳后','tucks a loose strand of hair behind the ear'),
+  O('smile','轻轻笑开','轻轻笑开','breaks into a light smile'),
+  O('laughDown','低头轻笑','低下头轻笑','laughs softly with the chin lowered'),
+  O('wink','歪头眨眼','歪头眨一只眼','tilts the head and gives a quick wink'),
+  O('turnBack','转身回望','转身回望镜头','turns to look back over the shoulder'),
+  O('shade','抬手挡阳光','抬手挡一下阳光','raises a hand to shade the eyes'),
+  O('leanIn','靠近镜头','向镜头靠近一点','leans closer to the camera'),
+  O('lookAway','转头望远处','转头望向远处','turns the head to look into the distance'),
+  O('nod','轻轻点头','轻轻点头','gives a small nod'),
+  O('holdSmile','定格微笑','保持微笑，稳住不动','holds the smile and stays still'),
+  O('walkAway','走向画面深处','转身走向画面深处','turns and walks toward the far end of the frame'),
+  O('hairFlip','把头发甩到一侧','把头发甩到一侧','flips the hair to one side')
+];
+
+/* 图片专用选项 */
+OPT.purpose = [
+  O('portrait','半身人像','半身人像写真','a half-body portrait'),
+  O('fullbody','全身穿搭','全身穿搭写真','a full-body outfit shot'),
+  O('selfie','自拍视角','手机前置自拍视角','a front-camera selfie angle'),
+  O('street','街拍抓拍','街头抓拍','a candid street snap'),
+  O('cover','封面大特写','封面级面部大特写','a cover-grade facial close-up')
+];
+
+OPT.comp = [
+  O('center','人物居中','人物居中构图','subject centred in the frame'),
+  O('thirds','三分法偏右','三分法构图，人物略偏画面右侧','rule-of-thirds framing with the subject slightly right'),
+  O('env','环境人像','环境人像，人物只占画面三分之一，环境交代充分','an environmental portrait, the subject taking a third of the frame with the setting fully shown'),
+  O('overShoulder','过肩前景虚化','过肩视角，前景虚化','an over-the-shoulder angle with a blurred foreground')
+];
+
+OPT.expr = [
+  O('calm','平静放松','表情平静，眼神放松','a calm expression and relaxed eyes'),
+  O('smile','浅浅微笑','浅浅的微笑，眼神看向镜头','a light smile with the eyes on the camera'),
+  O('serious','清冷克制','情绪克制清冷，不看镜头','a cool restrained expression, not looking at the camera'),
+  O('laugh','自然笑开','自然地笑开，眼睛微微弯起','a natural open laugh with the eyes curving')
+];
+
+OPT.post = [
+  O('sooc','直出无修','直出无修，保留原始肤色与皮肤质感','straight out of camera, original skin tone and texture kept'),
+  O('grade','轻微调色','轻微调色，整体偏冷或偏暖，过渡自然','a light grade, slightly cool or warm, natural transitions'),
+  O('grain','胶片颗粒','加胶片颗粒，高光柔和','film grain added, soft highlights'),
+  O('mag','杂志精修','杂志级精修，光影雕刻感强但皮肤不假','magazine-grade retouch with sculpted light, skin still believable')
+];
+</script>
+<script>
+/* =====================================================================
+   2) 负面项、默认值、场景预设
+   ===================================================================== */
+var RES = {'9:16':'1080×1920','16:9':'1920×1080','3:4':'1080×1440','4:3':'1440×1080','1:1':'1080×1080'};
+
+var NEG = {
+  video: [
+    {id:'face',   zh:'换脸、五官变形、身份漂移', en:'face swap, facial distortion, identity drift'},
+    {id:'consist',zh:'同一张脸前后不一致、发型改变', en:'inconsistent face or changing hairstyle between shots'},
+    {id:'hands',  zh:'多手指、手指融合、多余手臂、肢体畸形', en:'extra fingers, fused fingers, extra arms, deformed limbs'},
+    {id:'plastic',zh:'塑料皮肤、过度磨皮、蜡像感', en:'plastic skin, over-smoothing, wax-figure look'},
+    {id:'extra',  zh:'背景路人看向镜头、路人脸部畸形', en:'extras looking at the camera, deformed extra faces'},
+    {id:'warp',   zh:'画面闪烁、背景建筑扭曲、结构错乱', en:'flicker, warped architecture, broken geometry'},
+    {id:'text',   zh:'文字、字幕、水印、LOGO', en:'text, subtitles, watermarks, logos'},
+    {id:'outfit', zh:'服装颜色或款式变化、配饰消失', en:'outfit colour or style changing, accessories disappearing'},
+    {id:'motion', zh:'镜头速度突变、跳切、抽帧', en:'sudden speed changes, jump cuts, dropped frames'},
+    {id:'quality',zh:'过曝、低清、糊片、比例失调', en:'overexposure, low resolution, blur, bad proportions'}
+  ],
+  image: [
+    {id:'face',   zh:'换脸、五官变形、身份漂移', en:'face swap, facial distortion, identity drift'},
+    {id:'hands',  zh:'多手指、手指融合、手臂畸形', en:'extra fingers, fused fingers, deformed arms'},
+    {id:'plastic',zh:'塑料皮肤、过度磨皮、蜡像感', en:'plastic skin, over-smoothing, wax-figure look'},
+    {id:'warp',   zh:'背景建筑扭曲、结构错乱', en:'warped architecture, broken geometry'},
+    {id:'text',   zh:'文字、水印、LOGO', en:'text, watermarks, logos'},
+    {id:'quality',zh:'过曝、低清、糊片、比例失调', en:'overexposure, low resolution, blur, bad proportions'}
+  ]
+};
+
+function negDefault(mode){
+  var o = {};
+  NEG[mode].forEach(function(n){ o[n.id] = true; });
+  return o;
+}
+
+function defVideo(){
+  return {dur:10, ratio:'9:16', fps:30, style:'phone', who:'womanYoung', face:'soft', hair:'longBlack',
+    skin:'light', outfit:'whiteTee', acc:'necklace', ref:'none', place:'subwayCar', light:'coolIndoor',
+    camHeight:'eye', shotSize:'medium', move:'follow', lens:'std', device:'phone', audio:'ambient',
+    dialogue:'', b1:'phoneDown', b2:'lookUp', b3:'leanIn', extra:'', neg:negDefault('video')};
+}
+function defImage(){
+  return {ratio:'3:4', style:'editorial', who:'womanYoung', face:'sharp', hair:'wavyChestnut', skin:'full',
+    outfit:'blackSuit', acc:'pearl', ref:'none', place:'studio', light:'studioSoft', camHeight:'eye',
+    shotSize:'mediumClose', lens:'portrait', purpose:'portrait', comp:'center', expr:'smile', post:'grade',
+    extra:'', neg:negDefault('image')};
+}
+
+var PRESETS = [
+  {id:'subway', l:'地铁通勤自拍', mode:'video', patch:{dur:10,ratio:'9:16',fps:30,style:'phone',who:'womanYoung',face:'soft',hair:'longBlack',skin:'light',outfit:'whiteTee',acc:'necklace',ref:'none',place:'subwayCar',light:'coolIndoor',camHeight:'eye',shotSize:'medium',move:'follow',lens:'std',device:'phone',audio:'ambient',b1:'phoneDown',b2:'lookUp',b3:'leanIn',extra:''}},
+  {id:'cafe', l:'咖啡馆窗边', mode:'video', patch:{dur:15,ratio:'9:16',fps:30,style:'phone',who:'womanYoung',face:'soft',hair:'wavyChestnut',skin:'light',outfit:'silkDress',acc:'pearl',ref:'none',place:'cafeWindow',light:'afternoon',camHeight:'eye',shotSize:'mediumClose',move:'static',lens:'portrait',device:'phone',audio:'quiet',b1:'sitSway',b2:'smile',b3:'lookAway',extra:''}},
+  {id:'neon', l:'夜晚霓虹街拍', mode:'video', patch:{dur:10,ratio:'9:16',fps:30,style:'editorial',who:'womanYoung',face:'sharp',hair:'highPony',skin:'full',outfit:'blackSuit',acc:'necklace',ref:'none',place:'neonStreet',light:'neon',camHeight:'low',shotSize:'medium',move:'orbit',lens:'wide',device:'phone',audio:'beat',b1:'sideGaze',b2:'wink',b3:'hairFlip',extra:''}},
+  {id:'sea', l:'海边日落', mode:'video', patch:{dur:15,ratio:'9:16',fps:30,style:'film',who:'womanYoung',face:'soft',hair:'wavyChestnut',skin:'bare',outfit:'silkDress',acc:'none',ref:'none',place:'seaside',light:'golden',camHeight:'eye',shotSize:'full',move:'pullOut',lens:'portrait',device:'gimbal',audio:'soft',b1:'sideGaze',b2:'turnBack',b3:'holdSmile',extra:''}},
+  {id:'campus', l:'校园林荫道', mode:'video', patch:{dur:10,ratio:'9:16',fps:30,style:'phone',who:'manYoung',face:'rugged',hair:'maleSoft',skin:'bare',outfit:'hoodie',acc:'none',ref:'none',place:'campus',light:'morning',camHeight:'eye',shotSize:'mediumFull',move:'follow',lens:'std',device:'phone',audio:'ambient',b1:'walkIn',b2:'lookUp',b3:'nod',extra:''}},
+  {id:'pov', l:'餐桌对面 POV', mode:'video', patch:{dur:10,ratio:'9:16',fps:30,style:'phone',who:'womanYoung',face:'soft',hair:'wavyChestnut',skin:'light',outfit:'silkDress',acc:'pearl',ref:'none',place:'dinnerTable',light:'warmIndoor',camHeight:'eye',shotSize:'mediumClose',move:'static',lens:'portrait',device:'phone',audio:'ambient',b1:'lookUp',b2:'laughDown',b3:'holdSmile',extra:''}},
+  {id:'rooftop', l:'天台夜景清唱', mode:'video', patch:{dur:10,ratio:'9:16',fps:30,style:'phone',who:'womanYoung',face:'soft',hair:'longBlack',skin:'bare',outfit:'whiteTee',acc:'none',ref:'none',place:'rooftop',light:'blue',camHeight:'eye',shotSize:'medium',move:'pullOut',lens:'std',device:'phone',audio:'soft',b1:'lookUp',b2:'smile',b3:'leanIn',extra:'结尾对着镜头轻轻微笑，稳稳停住 1 秒'}},
+  {id:'commute', l:'通勤穿搭街拍', mode:'video', patch:{dur:8,ratio:'9:16',fps:30,style:'phone',who:'womanYoung',face:'sharp',hair:'highPony',skin:'light',outfit:'trench',acc:'bag',ref:'none',place:'subwayPlatform',light:'coolIndoor',camHeight:'low',shotSize:'mediumFull',move:'follow',lens:'std',device:'phone',audio:'ambient',b1:'walkIn',b2:'tuckHair',b3:'walkAway',extra:''}},
+  {id:'studio', l:'时尚棚拍', mode:'image', patch:{ratio:'3:4',style:'editorial',who:'womanYoung',face:'sharp',hair:'highPony',skin:'full',outfit:'blackSuit',acc:'pearl',ref:'none',place:'studio',light:'studioSoft',purpose:'cover',comp:'center',shotSize:'mediumClose',lens:'portrait',camHeight:'eye',expr:'serious',post:'mag',extra:''}},
+  {id:'selfieimg', l:'日常自拍人像', mode:'image', patch:{ratio:'9:16',style:'phone',who:'womanYoung',face:'round',hair:'bob',skin:'bare',outfit:'hoodie',acc:'glasses',ref:'none',place:'bedroom',light:'afternoon',purpose:'selfie',comp:'thirds',shotSize:'mediumClose',lens:'std',camHeight:'high',expr:'smile',post:'sooc',extra:''}},
+  {id:'filmimg', l:'胶片写真', mode:'image', patch:{ratio:'3:4',style:'film',who:'womanYoung',face:'soft',hair:'wavyChestnut',skin:'bare',outfit:'silkDress',acc:'none',ref:'none',place:'park',light:'golden',purpose:'portrait',comp:'env',shotSize:'medium',lens:'portrait',camHeight:'eye',expr:'calm',post:'grain',extra:''}}
+];
+
+/* =====================================================================
+   3) 状态与选区表单
+   ===================================================================== */
+var state = {view:'assemble', mode:'video', lang:'zh', fv:defVideo(), fi:defImage(),
+  presetId:'', lib:{q:'', kind:'all', topic:'all', shown:40}, saved:[]};
+
+var SCHEMA = {
+  video: [
+    {n:'01', t:'规格', hint:'时长必须写进提示词，不写会被压到 10 秒；单次上限 30 秒', rows:[
+      {k:'dur', label:'时长'}, {k:'ratio', label:'画幅'}, {k:'fps', label:'帧率'}
+    ]},
+    {n:'02', t:'风格', hint:'只选一个，它决定整条的质感基底', rows:[{k:'style', label:'质感'}]},
+    {n:'03', t:'人物', hint:'脸、发型、妆造写死，跨镜才不漂移', rows:[
+      {k:'who', label:'人物'}, {k:'face', label:'脸型五官'}, {k:'hair', label:'发型'}, {k:'skin', label:'妆与肤质'},
+      {k:'outfit', label:'服装'}, {k:'acc', label:'配饰'}, {k:'ref', label:'参考图'}
+    ]},
+    {n:'04', t:'场景与光线', hint:'写实只留一个主光源', rows:[{k:'place', label:'场景'}, {k:'light', label:'光线'}]},
+    {n:'05', t:'动作分镜', hint:'起、承、合三段动作，自动切成时间码', rows:[
+      {k:'b1', label:'起 0–30%', src:'beat'}, {k:'b2', label:'承 30–65%', src:'beat'}, {k:'b3', label:'合 65–100%', src:'beat'}
+    ]},
+    {n:'06', t:'镜头', rows:[
+      {k:'device', label:'设备'}, {k:'camHeight', label:'机位'}, {k:'shotSize', label:'景别'}, {k:'move', label:'运镜'}, {k:'lens', label:'焦段'}
+    ]},
+    {n:'07', t:'声音', rows:[
+      {k:'audio', label:'声音'}, {type:'text', k:'dialogue', label:'台词', ph:'只有选了「含人声对白」才生效，填要说的一句话'}
+    ]},
+    {n:'08', t:'补充', rows:[
+      {type:'textarea', k:'extra', label:'自由描述', ph:'写一两句额外要求，例如：结尾定格 1 秒；画面里不要出现任何品牌 logo'}
+    ]},
+    {n:'09', t:'负面', hint:'默认全选，点掉就不写进提示词', rows:[{type:'neg', label:'排除项'}]}
+  ],
+  image: [
+    {n:'01', t:'规格', rows:[{k:'ratio', label:'画幅'}]},
+    {n:'02', t:'风格', hint:'只选一个，它决定整张的质感基底', rows:[{k:'style', label:'质感'}]},
+    {n:'03', t:'人物', rows:[
+      {k:'who', label:'人物'}, {k:'face', label:'脸型五官'}, {k:'hair', label:'发型'}, {k:'skin', label:'妆与肤质'},
+      {k:'outfit', label:'服装'}, {k:'acc', label:'配饰'}, {k:'ref', label:'参考图'}
+    ]},
+    {n:'04', t:'场景与光线', rows:[{k:'place', label:'场景'}, {k:'light', label:'光线'}]},
+    {n:'05', t:'构图', rows:[
+      {k:'purpose', label:'用途'}, {k:'comp', label:'构图'}, {k:'shotSize', label:'景别'}, {k:'lens', label:'焦段'}, {k:'camHeight', label:'机位'}
+    ]},
+    {n:'06', t:'表情与质感', rows:[{k:'expr', label:'表情'}, {k:'post', label:'后期'}]},
+    {n:'07', t:'补充', rows:[
+      {type:'textarea', k:'extra', label:'自由描述', ph:'写一两句额外要求，例如：手里拿一杯冰咖啡；背景不要出现路人'}
+    ]},
+    {n:'08', t:'负面', hint:'默认全选，点掉就不写进提示词', rows:[{type:'neg', label:'排除项'}]}
+  ]
+};
+
+function F(){ return state.mode === 'video' ? state.fv : state.fi; }
+function pickOpt(list, v){
+  for (var i = 0; i < list.length; i++) { if (list[i].v === v) return list[i]; }
+  return list[0];
+}
+function G(key){ return pickOpt(OPT[key], F()[key]); }
+
+/* =====================================================================
+   4) 提示词拼装
+   ===================================================================== */
+function pad1(x){ return (Math.round(x * 10) / 10).toFixed(1); }
+
+function negText(lang){
+  var list = NEG[state.mode], f = F(), out = [];
+  for (var i = 0; i < list.length; i++) { if (f.neg[list[i].id]) out.push(lang === 'zh' ? list[i].zh : list[i].en); }
+  return out.join(lang === 'zh' ? '、' : ', ');
+}
+
+function composeVideo(){
+  var f = state.fv;
+  var d = G('dur'), r = G('ratio'), fps = G('fps'), style = G('style');
+  var who = G('who'), face = G('face'), hair = G('hair'), skin = G('skin'), outfit = G('outfit'), acc = G('acc'), ref = G('ref');
+  var place = G('place'), light = G('light'), dev = G('device'), ch = G('camHeight'), ss = G('shotSize'), mv = G('move'), lens = G('lens');
+  var au = G('audio'), b1 = pickOpt(OPT.beat, f.b1), b2 = pickOpt(OPT.beat, f.b2), b3 = pickOpt(OPT.beat, f.b3);
+  var subj = who.subj || 'she';
+  var dur = d.v;
+  var t1 = Math.round(dur * 0.30 * 10) / 10;
+  var t2 = Math.round(dur * 0.65 * 10) / 10;
+  var res = RES[r.v] || '1080×1920';
+  var extra = (f.extra || '').trim();
+
+  var beatsZh = '0.0–' + pad1(t1) + ' 秒：' + b1.zh + '。\n' +
+                pad1(t1) + '–' + pad1(t2) + ' 秒：' + b2.zh + '。\n' +
+                pad1(t2) + '–' + pad1(dur) + ' 秒：' + b3.zh + '。';
+  var beatsEn = '0.0–' + pad1(t1) + ' s: ' + subj + ' ' + b1.en + '.\n' +
+                pad1(t1) + '–' + pad1(t2) + ' s: ' + subj + ' ' + b2.en + '.\n' +
+                pad1(t2) + '–' + pad1(dur) + ' s: ' + subj + ' ' + b3.en + '.';
+
+  var zh = [
+    {tag:'【规格】', text:' ' + d.zh + '，' + r.zh + '，' + res + '，' + fps.zh + '，一镜到底。'},
+    {tag:'【风格】', text:' ' + style.zh},
+    {tag:'【人物】', text:' ' + who.zh + '，' + face.zh + '，' + hair.zh + '；' + skin.zh + '。身穿' + outfit.zh + '，' + acc.zh + '。' + (ref.zh ? ref.zh : '')},
+    {tag:'【场景】', text:' ' + place.zh + '。'},
+    {tag:'【光线】', text:' ' + light.zh + '。'},
+    {tag:'【分镜】', text:'\n' + beatsZh},
+    {tag:'【镜头】', text:' ' + dev.zh + '；' + ch.zh + '，' + ss.zh + '；' + mv.zh + '；' + lens.zh + '。'},
+    {tag:'【声音】', text:' ' + au.zh + '。' + (au.v === 'dialogue' ? '台词：「' + (f.dialogue.trim() || '（未填写）') + '」。' : '')}
+  ];
+  if (extra) zh.push({tag:'【补充】', text:' ' + extra});
+  zh.push({tag:'【负面】', text:' ' + (negText('zh') || '无') + '。', neg:true});
+
+  var en = [
+    {tag:'[SPEC]', text:' ' + d.en + ', ' + r.en + ', ' + res + ', ' + fps.en + ', one continuous take.'},
+    {tag:'[STYLE]', text:' ' + style.en},
+    {tag:'[SUBJECT]', text:' ' + who.en + ' with ' + face.en + ', ' + hair.en + '; ' + skin.en + '. Wearing ' + outfit.en + ', ' + acc.en + '.' + (ref.en ? ' ' + ref.en : '')},
+    {tag:'[SETTING]', text:' ' + place.en + '.'},
+    {tag:'[LIGHT]', text:' ' + light.en + '.'},
+    {tag:'[BEATS]', text:'\n' + beatsEn},
+    {tag:'[CAMERA]', text:' ' + dev.en + '; ' + ch.en + ', ' + ss.en + '; ' + mv.en + '; ' + lens.en + '.'},
+    {tag:'[AUDIO]', text:' ' + au.en + '.' + (au.v === 'dialogue' ? ' Line: "' + (f.dialogue.trim() || '(not filled in)') + '".' : '')}
+  ];
+  if (extra) en.push({tag:'[NOTE]', text:' ' + extra});
+  en.push({tag:'[NEGATIVE]', text:' ' + (negText('en') || 'none') + '.', neg:true});
+
+  return {zh:zh, en:en};
+}
+
+function composeImage(){
+  var f = state.fi;
+  var r = G('ratio'), style = G('style');
+  var who = G('who'), face = G('face'), hair = G('hair'), skin = G('skin'), outfit = G('outfit'), acc = G('acc'), ref = G('ref');
+  var place = G('place'), light = G('light'), purpose = G('purpose'), comp = G('comp'), ss = G('shotSize'), lens = G('lens'), ch = G('camHeight');
+  var expr = G('expr'), post = G('post');
+  var extra = (f.extra || '').trim();
+
+  var zh = [
+    {tag:'【规格】', text:' 单张静态人像照片，' + r.zh + '，高清输出。'},
+    {tag:'【风格】', text:' ' + style.zh},
+    {tag:'【人物】', text:' ' + who.zh + '，' + face.zh + '，' + hair.zh + '；' + skin.zh + '。身穿' + outfit.zh + '，' + acc.zh + '。' + (ref.zh ? ref.zh : '')},
+    {tag:'【场景】', text:' ' + place.zh + '。'},
+    {tag:'【光线】', text:' ' + light.zh + '。'},
+    {tag:'【构图】', text:' ' + purpose.zh + '；' + comp.zh + '；' + ss.zh + '，' + lens.zh + '，' + ch.zh + '。'},
+    {tag:'【表情质感】', text:' ' + expr.zh + '；' + post.zh + '。'}
+  ];
+  if (extra) zh.push({tag:'【补充】', text:' ' + extra});
+  zh.push({tag:'【负面】', text:' ' + (negText('zh') || '无') + '。', neg:true});
+
+  var en = [
+    {tag:'[SPEC]', text:' A single still portrait photograph, ' + r.en + ', high resolution.'},
+    {tag:'[STYLE]', text:' ' + style.en},
+    {tag:'[SUBJECT]', text:' ' + who.en + ' with ' + face.en + ', ' + hair.en + '; ' + skin.en + '. Wearing ' + outfit.en + ', ' + acc.en + '.' + (ref.en ? ' ' + ref.en : '')},
+    {tag:'[SETTING]', text:' ' + place.en + '.'},
+    {tag:'[LIGHT]', text:' ' + light.en + '.'},
+    {tag:'[FRAMING]', text:' ' + purpose.en + '; ' + comp.en + '; ' + ss.en + ', ' + lens.en + ', ' + ch.en + '.'},
+    {tag:'[MOOD]', text:' ' + expr.en + '; ' + post.en + '.'}
+  ];
+  if (extra) en.push({tag:'[NOTE]', text:' ' + extra});
+  en.push({tag:'[NEGATIVE]', text:' ' + (negText('en') || 'none') + '.', neg:true});
+
+  return {zh:zh, en:en};
+}
+
+function compose(){
+  return state.mode === 'video' ? composeVideo() : composeImage();
+}
+
+function plain(blocks){
+  return blocks.map(function(b){
+    var t = b.text;
+    return b.tag + (/^\s/.test(t) || t.charAt(0) === '\n' ? t : ' ' + t);
+  }).join('\n');
+}
+</script>
+<script>
+/* =====================================================================
+   5) 参考词库数据（由构建脚本注入）
+   ===================================================================== */
+var LIB = __LIB__;
+var LIB_TOPICS = __TOPICS__;
+
+var LIB_MAP = {};
+for (var li = 0; li < LIB.length; li++) { LIB_MAP[LIB[li].s] = LIB[li]; }
+
+/* =====================================================================
+   6) 渲染
+   ===================================================================== */
+var el = {
+  presetList: document.getElementById('presetList'),
+  controls: document.getElementById('controls'),
+  sheet: document.getElementById('sheet'),
+  meta: document.getElementById('metaCount'),
+  nbCount: document.getElementById('nbCount'),
+  libQ: document.getElementById('libQ'),
+  libKind: document.getElementById('libKind'),
+  libTopic: document.getElementById('libTopic'),
+  libMeta: document.getElementById('libMeta'),
+  libList: document.getElementById('libList'),
+  libMore: document.getElementById('libMore'),
+  nbList: document.getElementById('nbList'),
+  toast: document.getElementById('toast')
+};
+
+function escHtml(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function escAttr(s){ return escHtml(s).replace(/"/g, '&quot;'); }
+
+var toastTimer = null;
+function toast(msg){
+  el.toast.textContent = msg;
+  el.toast.className = 'on';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.toast.className = ''; }, 1800);
+}
+
+function renderPresets(){
+  var h = '';
+  PRESETS.forEach(function(p){
+    if (p.mode !== state.mode) return;
+    h += '<button type="button" class="pchip' + (state.presetId === p.id ? ' on' : '') + '" data-preset="' + p.id + '">' + p.l + '</button>';
+  });
+  el.presetList.innerHTML = h;
+}
+
+function renderControls(){
+  var sch = SCHEMA[state.mode], f = F(), h = '';
+  sch.forEach(function(sec){
+    h += '<section class="sec"><div class="sechead"><span class="secnum">' + sec.n + '</span><span class="sectitle">' + sec.t + '</span>' +
+         (sec.hint ? '<span class="sechint">' + sec.hint + '</span>' : '') + '</div>';
+    sec.rows.forEach(function(row){
+      if (row.type === 'neg') {
+        h += '<div class="row"><div class="rowlabel">' + row.label + '</div><div class="opts">';
+        NEG[state.mode].forEach(function(n){
+          h += '<button type="button" class="chip neg' + (f.neg[n.id] ? ' on' : '') + '" data-neg="' + n.id + '">' + n.zh + '</button>';
+        });
+        h += '</div></div>';
+      } else if (row.type === 'text') {
+        h += '<div class="row"><label class="rowlabel" for="fld-' + row.k + '">' + row.label + '</label><div class="opts">' +
+             '<input id="fld-' + row.k + '" class="free" type="text" data-text="' + row.k + '" value="' + escAttr(f[row.k] || '') + '" placeholder="' + escAttr(row.ph || '') + '"></div></div>';
+      } else if (row.type === 'textarea') {
+        h += '<div class="row"><label class="rowlabel" for="fld-' + row.k + '">' + row.label + '</label><div class="opts">' +
+             '<textarea id="fld-' + row.k + '" class="free" data-text="' + row.k + '" placeholder="' + escAttr(row.ph || '') + '">' + escHtml(f[row.k] || '') + '</textarea></div></div>';
+      } else {
+        var listKey = row.src || row.k;
+        var list = OPT[listKey];
+        h += '<div class="row"><div class="rowlabel">' + row.label + '</div><div class="opts">';
+        list.forEach(function(o){
+          h += '<button type="button" class="chip' + (f[row.k] === o.v ? ' on' : '') + '" data-k="' + row.k + '" data-list="' + listKey + '" data-v="' + String(o.v) + '">' + o.l + '</button>';
+        });
+        h += '</div></div>';
+      }
+    });
+    h += '</section>';
+  });
+  el.controls.innerHTML = h;
+}
+
+function blocksHtml(arr){
+  return arr.map(function(b){
+    return '<div class="blk' + (b.neg ? ' neg' : '') + '"><span class="tag">' + escHtml(b.tag) + '</span><span class="txt">' + escHtml(b.text) + '</span></div>';
+  }).join('');
+}
+
+function outputText(lang){
+  var c = compose();
+  if (lang === 'zh') return plain(c.zh);
+  if (lang === 'en') return plain(c.en);
+  return plain(c.zh) + '\n\n' + plain(c.en);
+}
+
+function renderOutput(){
+  var c = compose(), h = '';
+  if (state.lang === 'zh') h = blocksHtml(c.zh);
+  else if (state.lang === 'en') h = blocksHtml(c.en);
+  else h = blocksHtml(c.zh) + '<div class="divider">ENGLISH VERSION</div>' + blocksHtml(c.en);
+  el.sheet.innerHTML = h;
+  var full = outputText(state.lang);
+  el.meta.textContent = '共 ' + full.length + ' 字符 · ' + (state.mode === 'video' ? 'Muse Video' : 'Muse Image');
+}
+
+function renderAll(){
+  renderPresets();
+  renderControls();
+  renderOutput();
+  el.nbCount.textContent = state.saved.length;
+}
+
+function syncModeButtons(){
+  var bs = document.querySelectorAll('.modeswitch button');
+  for (var i = 0; i < bs.length; i++) { bs[i].className = bs[i].dataset.mode === state.mode ? 'on' : ''; }
+}
+
+/* =====================================================================
+   7) 交互
+   ===================================================================== */
+function applyPreset(p){
+  state.mode = p.mode;
+  var base = p.mode === 'video' ? defVideo() : defImage();
+  for (var k in p.patch) { base[k] = p.patch[k]; }
+  if (p.mode === 'video') state.fv = base; else state.fi = base;
+  state.presetId = p.id;
+  syncModeButtons();
+  renderAll();
+  toast('已套用：' + p.l);
+}
+
+el.presetList.addEventListener('click', function(e){
+  var b = e.target.closest('button[data-preset]');
+  if (!b) return;
+  for (var i = 0; i < PRESETS.length; i++) { if (PRESETS[i].id === b.dataset.preset) { applyPreset(PRESETS[i]); break; } }
+});
+
+el.controls.addEventListener('click', function(e){
+  var b = e.target.closest('button');
+  if (!b) return;
+  var f = F();
+  if (b.dataset.neg) {
+    f.neg[b.dataset.neg] = !f.neg[b.dataset.neg];
+    b.className = 'chip neg' + (f.neg[b.dataset.neg] ? ' on' : '');
+    renderOutput();
+    return;
+  }
+  if (b.dataset.k) {
+    var list = OPT[b.dataset.list];
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].v) === b.dataset.v) { f[b.dataset.k] = list[i].v; break; }
+    }
+    state.presetId = '';
+    renderPresets();
+    var sib = b.parentNode.children;
+    for (var j = 0; j < sib.length; j++) { sib[j].className = sib[j] === b ? 'chip on' : 'chip'; }
+    renderOutput();
+  }
+});
+
+el.controls.addEventListener('input', function(e){
+  var t = e.target;
+  if (!t.dataset || !t.dataset.text) return;
+  F()[t.dataset.text] = t.value;
+  renderOutput();
+});
+
+var langBtns = document.querySelectorAll('.langtabs button');
+for (var lb = 0; lb < langBtns.length; lb++) {
+  langBtns[lb].addEventListener('click', function(){
+    state.lang = this.dataset.lang;
+    for (var i = 0; i < langBtns.length; i++) { langBtns[i].className = langBtns[i] === this ? 'on' : ''; }
+    renderOutput();
+  });
+}
+
+function copyText(txt, msg){
+  function fb(){
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    document.body.removeChild(ta);
+    toast(ok ? msg : '浏览器拒绝了复制，请手动全选复制');
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(function(){ toast(msg); }, fb);
+  } else { fb(); }
+}
+
+document.getElementById('copyPrompt').addEventListener('click', function(){
+  copyText(outputText(state.lang), '已复制提示词');
+});
+
+document.getElementById('copyNeg').addEventListener('click', function(){
+  var l = state.lang === 'en' ? 'en' : 'zh';
+  copyText(negText(l) || '', '已复制负面提示词');
+});
+
+/* ---- 词本 ---- */
+var LS_KEY = 'musePromptStudio.v1';
+
+function loadSaved(){
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (raw) state.saved = JSON.parse(raw) || [];
+  } catch (e) { state.saved = []; }
+}
+function persist(){
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state.saved)); } catch (e) {}
+}
+
+function titleOf(){
+  if (state.mode === 'video') {
+    return G('place').l + ' · ' + state.fv.dur + ' 秒 · ' + G('style').l;
+  }
+  return G('place').l + ' · 图片 · ' + G('style').l;
+}
+
+document.getElementById('saveBtn').addEventListener('click', function(){
+  var item = {
+    id: Date.now(),
+    ts: new Date().toLocaleString('zh-CN', {hour12:false}),
+    mode: state.mode,
+    title: titleOf(),
+    f: JSON.parse(JSON.stringify(F())),
+    textZh: outputText('zh')
+  };
+  state.saved.unshift(item);
+  persist();
+  el.nbCount.textContent = state.saved.length;
+  toast('已存入词本');
+});
+
+function renderNotebook(){
+  if (!state.saved.length) {
+    el.nbList.innerHTML = '<div class="empty">词本还是空的。在装配台上点「存入词本」，这一条就会留在这里。</div>';
+    return;
+  }
+  var h = '';
+  state.saved.forEach(function(it){
+    h += '<div class="nbcard">' +
+      '<h4>' + escHtml(it.title) + '</h4>' +
+      '<div class="nbm">' + (it.mode === 'video' ? '视频' : '图片') + ' · ' + escHtml(it.ts) + '</div>' +
+      '<div class="nbpre">' + escHtml(it.textZh.slice(0, 260)) + (it.textZh.length > 260 ? ' …' : '') + '</div>' +
+      '<div class="nbacts">' +
+        '<button type="button" class="btn" data-nb="load" data-id="' + it.id + '">载入编辑</button>' +
+        '<button type="button" class="btn" data-nb="copy" data-id="' + it.id + '">复制</button>' +
+        '<button type="button" class="btn" data-nb="del" data-id="' + it.id + '">删除</button>' +
+      '</div></div>';
+  });
+  el.nbList.innerHTML = h;
+}
+
+el.nbList.addEventListener('click', function(e){
+  var b = e.target.closest('button[data-nb]');
+  if (!b) return;
+  var id = Number(b.dataset.id), idx = -1;
+  for (var i = 0; i < state.saved.length; i++) { if (state.saved[i].id === id) { idx = i; break; } }
+  if (idx < 0) return;
+  var it = state.saved[idx];
+  if (b.dataset.nb === 'load') {
+    state.mode = it.mode;
+    var base = it.mode === 'video' ? defVideo() : defImage();
+    for (var k in it.f) { base[k] = it.f[k]; }
+    if (!base.neg) base.neg = negDefault(it.mode);
+    if (it.mode === 'video') state.fv = base; else state.fi = base;
+    state.presetId = '';
+    syncModeButtons();
+    switchView('assemble');
+    renderAll();
+    toast('已载入到装配台');
+  } else if (b.dataset.nb === 'copy') {
+    copyText(it.textZh, '已复制中文提示词');
+  } else {
+    state.saved.splice(idx, 1);
+    persist();
+    el.nbCount.textContent = state.saved.length;
+    renderNotebook();
+  }
+});
+
+document.getElementById('nbExport').addEventListener('click', function(){
+  if (!state.saved.length) { toast('词本是空的'); return; }
+  var blob = new Blob([JSON.stringify(state.saved, null, 2)], {type:'application/json'});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'muse-prompt-notebook.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 800);
+  toast('已导出 muse-prompt-notebook.json');
+});
+
+document.getElementById('nbClear').addEventListener('click', function(){
+  if (!state.saved.length) { toast('词本已经是空的'); return; }
+  if (!window.confirm('清空全部 ' + state.saved.length + ' 条保存的提示词？此操作不可撤销。')) return;
+  state.saved = [];
+  persist();
+  el.nbCount.textContent = '0';
+  renderNotebook();
+  toast('词本已清空');
+});
+
+/* =====================================================================
+   8) 参考词库
+   ===================================================================== */
+function topicName(slug){
+  for (var i = 0; i < LIB_TOPICS.length; i++) { if (LIB_TOPICS[i].slug === slug) return LIB_TOPICS[i]; }
+  return {slug:slug, zh:'其他', en:'Other'};
+}
+
+function renderLibFilters(){
+  var h = '';
+  h += '<button type="button" class="chip' + (state.lib.kind === 'all' ? ' on' : '') + '" data-libkind="all">全部</button>';
+  h += '<button type="button" class="chip' + (state.lib.kind === 'video' ? ' on' : '') + '" data-libkind="video">视频 ' + LIB.filter(function(x){return x.k==='video';}).length + '</button>';
+  h += '<button type="button" class="chip' + (state.lib.kind === 'image' ? ' on' : '') + '" data-libkind="image">图片 ' + LIB.filter(function(x){return x.k==='image';}).length + '</button>';
+  el.libKind.innerHTML = h;
+
+  var t = '<button type="button" class="chip' + (state.lib.topic === 'all' ? ' on' : '') + '" data-libtopic="all">全部专题</button>';
+  LIB_TOPICS.forEach(function(tp){
+    t += '<button type="button" class="chip' + (state.lib.topic === tp.slug ? ' on' : '') + '" data-libtopic="' + tp.slug + '">' + tp.zh + ' ' + tp.count + '</button>';
+  });
+  el.libTopic.innerHTML = t;
+}
+
+function filterLib(){
+  var q = state.lib.q.trim().toLowerCase();
+  return LIB.filter(function(x){
+    if (state.lib.kind !== 'all' && x.k !== state.lib.kind) return false;
+    if (state.lib.topic !== 'all' && x.t !== state.lib.topic) return false;
+    if (!q) return true;
+    var hay = (x.tz + ' ' + x.te + ' ' + (x.gz || []).join(' ') + ' ' + (x.ge || []).join(' ') + ' ' + x.pz.slice(0, 500) + ' ' + x.pe.slice(0, 500)).toLowerCase();
+    return hay.indexOf(q) >= 0;
+  });
+}
+
+function libItemHtml(x){
+  return '<article class="libitem">' +
+    '<button type="button" class="libhead" data-slug="' + escAttr(x.s) + '">' +
+      '<span class="t"><span class="k' + (x.k === 'image' ? ' img' : '') + '">' + (x.k === 'image' ? '图' : '视') + '</span>' + escHtml(x.tz) + '</span>' +
+      '<span class="m">' + escHtml(x.r) + ' · ' + topicName(x.t).zh + '</span></button>' +
+    '<div class="libtags">' + escHtml((x.gz || []).join(' / ')) + '</div>' +
+    '<div class="libbody" hidden></div>' +
+  '</article>';
+}
+
+function fillLibBody(item){
+  var x = LIB_MAP[item.slug];
+  if (!x) return;
+  var acts = '<div class="libacts">' +
+    '<button type="button" class="btn" data-libcopy="zh" data-slug="' + escAttr(x.s) + '">复制中文</button>' +
+    '<button type="button" class="btn" data-libcopy="en" data-slug="' + escAttr(x.s) + '">复制 English</button>' +
+    '<a class="btn" href="' + escAttr(x.u) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;min-height:34px">官网看原片</a>' +
+    '</div>';
+  item.innerHTML = acts +
+    '<pre class="libpre">' + escHtml(x.pz) + '</pre>' +
+    '<pre class="libpre" lang="en">' + escHtml(x.pe) + '</pre>';
+}
+
+function renderLib(){
+  var arr = filterLib();
+  var nv = 0, ni = 0;
+  arr.forEach(function(x){ if (x.k === 'video') nv++; else ni++; });
+  el.libMeta.textContent = '匹配 ' + arr.length + ' 条（视频 ' + nv + ' · 图片 ' + ni + '）' + (state.lib.q ? ' · 关键词「' + state.lib.q + '」' : '');
+  var show = arr.slice(0, state.lib.shown);
+  if (!arr.length) {
+    el.libList.innerHTML = '<div class="empty">没有匹配的提示词，换个关键词或者切回「全部专题」。</div>';
+    el.libMore.hidden = true;
+    return;
+  }
+  el.libList.innerHTML = show.map(libItemHtml).join('');
+  el.libMore.hidden = arr.length <= state.lib.shown;
+}
+
+el.libKind.addEventListener('click', function(e){
+  var b = e.target.closest('button[data-libkind]');
+  if (!b) return;
+  state.lib.kind = b.dataset.libkind;
+  state.lib.shown = 40;
+  renderLibFilters();
+  renderLib();
+});
+
+el.libTopic.addEventListener('click', function(e){
+  var b = e.target.closest('button[data-libtopic]');
+  if (!b) return;
+  state.lib.topic = b.dataset.libtopic;
+  state.lib.shown = 40;
+  renderLibFilters();
+  renderLib();
+});
+
+el.libQ.addEventListener('input', function(){
+  state.lib.q = this.value;
+  state.lib.shown = 40;
+  renderLib();
+});
+
+el.libMore.addEventListener('click', function(){
+  state.lib.shown += 40;
+  renderLib();
+});
+
+el.libList.addEventListener('click', function(e){
+  var head = e.target.closest('.libhead');
+  if (head) {
+    var item = head.parentNode;
+    var body = item.querySelector('.libbody');
+    if (body.hidden) {
+      if (!body.getAttribute('data-filled')) {
+        fillLibBody(body);
+        body.setAttribute('data-filled', '1');
+      }
+      body.hidden = false;
+    } else {
+      body.hidden = true;
+    }
+    return;
+  }
+  var cp = e.target.closest('button[data-libcopy]');
+  if (cp) {
+    var x = LIB_MAP[cp.dataset.slug];
+    if (!x) return;
+    copyText(cp.dataset.libcopy === 'zh' ? x.pz : x.pe, cp.dataset.libcopy === 'zh' ? '已复制中文原文' : '已复制英文原文');
+  }
+});
+
+/* =====================================================================
+   9) 视图切换与初始化
+   ===================================================================== */
+function switchView(v){
+  state.view = v;
+  var views = ['assemble', 'library', 'notebook'];
+  for (var i = 0; i < views.length; i++) {
+    document.getElementById('view-' + views[i]).hidden = views[i] !== v;
+  }
+  var tb = document.querySelectorAll('.tabs button');
+  for (var j = 0; j < tb.length; j++) { tb[j].className = tb[j].dataset.view === v ? 'on' : ''; }
+}
+
+var tabBtns = document.querySelectorAll('.tabs button');
+for (var tb2 = 0; tb2 < tabBtns.length; tb2++) {
+  tabBtns[tb2].addEventListener('click', function(){
+    switchView(this.dataset.view);
+  });
+}
+
+var modeBtns = document.querySelectorAll('.modeswitch button');
+for (var mb = 0; mb < modeBtns.length; mb++) {
+  modeBtns[mb].addEventListener('click', function(){
+    if (state.mode === this.dataset.mode) return;
+    state.mode = this.dataset.mode;
+    state.presetId = '';
+    syncModeButtons();
+    renderAll();
+  });
+}
+
+document.getElementById('jumpOut').addEventListener('click', function(){
+  document.getElementById('outputPanel').scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+loadSaved();
+renderAll();
+renderLibFilters();
+renderLib();
+renderNotebook();
+</script>
+</body>
+</html>

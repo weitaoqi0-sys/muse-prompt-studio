@@ -171,6 +171,7 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
 .topgear{margin-left:6px}
 @media (max-width:720px){.topgear{margin-left:0;order:5}}
 
+.opttip{font-size:12px;color:var(--ink3);line-height:1.65;margin:0 0 12px;padding:8px 10px;border-left:2px solid var(--teal);background:#f2f6f3;border-radius:2px}
 /* 参考图上传 */
 .refupload{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;margin-top:2px}
 .refthumb{width:58px;height:58px;object-fit:cover;border-radius:4px;border:1px solid var(--line);background:#fff;display:block}
@@ -213,6 +214,7 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
           <div class="presets-h"><b>场景预设</b><span>选一个最接近的，参数全部填好</span></div>
           <div class="preset-list" id="presetList"></div>
         </div>
+        <div class="opttip">提示：除规格（时长 / 画幅 / 帧率）外，其余选项都可以不选——再点一次已选中的按钮即可取消，取消的项不会写进提示词。上传了参考图时，可以把人物、脸型、发型、服装这几项全部取消，避免和照片冲突。</div>
         <div class="controls" id="controls"></div>
       </div>
       <aside class="output" id="outputPanel" aria-live="polite">
@@ -694,6 +696,20 @@ function pickOpt(list, v){
   return list[0];
 }
 function G(key){ return pickOpt(OPT[key], F()[key]); }
+function OV(key){
+  var v = F()[key];
+  if (v === '' || v === null || v === undefined) return null;
+  var list = OPT[key];
+  for (var i = 0; i < list.length; i++) { if (String(list[i].v) === String(v)) return list[i]; }
+  return null;
+}
+function OVsrc(key, listKey){
+  var v = F()[key];
+  if (v === '' || v === null || v === undefined) return null;
+  var list = OPT[listKey];
+  for (var i = 0; i < list.length; i++) { if (String(list[i].v) === String(v)) return list[i]; }
+  return null;
+}
 
 /* =====================================================================
    4) 提示词拼装
@@ -706,50 +722,75 @@ function negText(lang){
   return out.join(lang === 'zh' ? '、' : ', ');
 }
 
+function subjBlock(lang){
+  var who = OV('who'), face = OV('face'), hair = OV('hair'), skin = OV('skin'), outfit = OV('outfit'), acc = OV('acc'), ref = OV('ref');
+  var rn = refNote(lang);
+  if (lang === 'en') {
+    var pe = [who, face, hair, skin].filter(Boolean).map(function(o){ return o.en; });
+    var str = pe.join(', ');
+    var we = [outfit, acc].filter(Boolean).map(function(o){ return o.en; });
+    if (we.length) str += (str ? '. ' : '') + 'Wearing ' + we.join(', ');
+    var re = (ref && ref.en) ? ' ' + ref.en : '';
+    str += (str ? '.' : '') + re + rn;
+    return str.replace(/^\s+/, '');
+  }
+  var pz = [who, face, hair, skin].filter(Boolean).map(function(o){ return o.zh; });
+  var sz = pz.join('，');
+  var wz = '';
+  if (outfit && acc) wz = '身穿' + outfit.zh + '，' + acc.zh;
+  else if (outfit) wz = '身穿' + outfit.zh;
+  else if (acc) wz = acc.zh;
+  if (wz) sz += (sz ? '。' : '') + wz;
+  var rz = (ref && ref.zh) ? ref.zh : '';
+  var tail = rz + rn;
+  if (tail) sz += (sz ? '。' : '') + tail;
+  return sz;
+}
+
 function composeVideo(){
   var f = state.fv;
-  var d = G('dur'), r = G('ratio'), fps = G('fps'), style = G('style');
-  var who = G('who'), face = G('face'), hair = G('hair'), skin = G('skin'), outfit = G('outfit'), acc = G('acc'), ref = G('ref');
-  var place = G('place'), light = G('light'), dev = G('device'), ch = G('camHeight'), ss = G('shotSize'), mv = G('move'), lens = G('lens');
-  var au = G('audio'), b1 = pickOpt(OPT.beat, f.b1), b2 = pickOpt(OPT.beat, f.b2), b3 = pickOpt(OPT.beat, f.b3);
-  var subj = who.subj || 'she';
+  var d = OV('dur') || OPT.dur[0], r = OV('ratio') || OPT.ratio[0], fps = OV('fps') || OPT.fps[0], style = OV('style');
+  var place = OV('place'), light = OV('light'), dev = OV('device'), ch = OV('camHeight'), ss = OV('shotSize'), mv = OV('move'), lens = OV('lens');
+  var au = OV('audio'), b1 = OVsrc('b1', 'beat'), b2 = OVsrc('b2', 'beat'), b3 = OVsrc('b3', 'beat');
+  var w = OV('who');
+  var subj = (w && w.subj) || 'she';
   var dur = d.v;
   var t1 = Math.round(dur * 0.30 * 10) / 10;
   var t2 = Math.round(dur * 0.65 * 10) / 10;
   var res = RES[r.v] || '1080×1920';
   var extra = (f.extra || '').trim();
-  var refNoteZh = refNote('zh'), refNoteEn = refNote('en');
 
-  var beatsZh = '0.0–' + pad1(t1) + ' 秒：' + b1.zh + '。\n' +
-                pad1(t1) + '–' + pad1(t2) + ' 秒：' + b2.zh + '。\n' +
-                pad1(t2) + '–' + pad1(dur) + ' 秒：' + b3.zh + '。';
-  var beatsEn = '0.0–' + pad1(t1) + ' s: ' + subj + ' ' + b1.en + '.\n' +
-                pad1(t1) + '–' + pad1(t2) + ' s: ' + subj + ' ' + b2.en + '.\n' +
-                pad1(t2) + '–' + pad1(dur) + ' s: ' + subj + ' ' + b3.en + '.';
-
-  var zh = [
-    {tag:'【规格】', text:' ' + d.zh + '，' + r.zh + '，' + res + '，' + fps.zh + '，一镜到底。'},
-    {tag:'【风格】', text:' ' + style.zh},
-    {tag:'【人物】', text:' ' + who.zh + '，' + face.zh + '，' + hair.zh + '；' + skin.zh + '。身穿' + outfit.zh + '，' + acc.zh + '。' + (ref.zh ? ref.zh : '') + refNoteZh},
-    {tag:'【场景】', text:' ' + place.zh + '。'},
-    {tag:'【光线】', text:' ' + light.zh + '。'},
-    {tag:'【分镜】', text:'\n' + beatsZh},
-    {tag:'【镜头】', text:' ' + dev.zh + '；' + ch.zh + '，' + ss.zh + '；' + mv.zh + '；' + lens.zh + '。'},
-    {tag:'【声音】', text:' ' + au.zh + '。' + (au.v === 'dialogue' ? '台词：「' + (f.dialogue.trim() || '（未填写）') + '」。' : '')}
-  ];
+  var zh = [{tag:'【规格】', text:' ' + d.zh + '，' + r.zh + '，' + res + '，' + fps.zh + '，一镜到底。'}];
+  if (style) zh.push({tag:'【风格】', text:' ' + style.zh});
+  var sz = subjBlock('zh');
+  if (sz) zh.push({tag:'【人物】', text:' ' + sz + (/[。.!！]$/.test(sz) ? '' : '。')});
+  if (place) zh.push({tag:'【场景】', text:' ' + place.zh + '。'});
+  if (light) zh.push({tag:'【光线】', text:' ' + light.zh + '。'});
+  var bz = [];
+  if (b1) bz.push('0.0–' + pad1(t1) + ' 秒：' + b1.zh + '。');
+  if (b2) bz.push(pad1(t1) + '–' + pad1(t2) + ' 秒：' + b2.zh + '。');
+  if (b3) bz.push(pad1(t2) + '–' + pad1(dur) + ' 秒：' + b3.zh + '。');
+  if (bz.length) zh.push({tag:'【分镜】', text:'\n' + bz.join('\n')});
+  var cz = [dev, ch, ss, mv, lens].filter(Boolean).map(function(o){ return o.zh; });
+  if (cz.length) zh.push({tag:'【镜头】', text:' ' + cz.join('，') + '。'});
+  if (au) zh.push({tag:'【声音】', text:' ' + au.zh + '。' + (au.v === 'dialogue' ? '台词：「' + ((f.dialogue || '').trim() || '（未填写）') + '」。' : '')});
   if (extra) zh.push({tag:'【补充】', text:' ' + extra});
   zh.push({tag:'【负面】', text:' ' + (negText('zh') || '无') + '。', neg:true});
 
-  var en = [
-    {tag:'[SPEC]', text:' ' + d.en + ', ' + r.en + ', ' + res + ', ' + fps.en + ', one continuous take.'},
-    {tag:'[STYLE]', text:' ' + style.en},
-    {tag:'[SUBJECT]', text:' ' + who.en + ' with ' + face.en + ', ' + hair.en + '; ' + skin.en + '. Wearing ' + outfit.en + ', ' + acc.en + '.' + (ref.en ? ' ' + ref.en : '') + refNoteEn},
-    {tag:'[SETTING]', text:' ' + place.en + '.'},
-    {tag:'[LIGHT]', text:' ' + light.en + '.'},
-    {tag:'[BEATS]', text:'\n' + beatsEn},
-    {tag:'[CAMERA]', text:' ' + dev.en + '; ' + ch.en + ', ' + ss.en + '; ' + mv.en + '; ' + lens.en + '.'},
-    {tag:'[AUDIO]', text:' ' + au.en + '.' + (au.v === 'dialogue' ? ' Line: "' + (f.dialogue.trim() || '(not filled in)') + '".' : '')}
-  ];
+  var en = [{tag:'[SPEC]', text:' ' + d.en + ', ' + r.en + ', ' + res + ', ' + fps.en + ', one continuous take.'}];
+  if (style) en.push({tag:'[STYLE]', text:' ' + style.en});
+  var se = subjBlock('en');
+  if (se) en.push({tag:'[SUBJECT]', text:' ' + se + (/[.!?]$/.test(se) ? '' : '.')});
+  if (place) en.push({tag:'[SETTING]', text:' ' + place.en + '.'});
+  if (light) en.push({tag:'[LIGHT]', text:' ' + light.en + '.'});
+  var be = [];
+  if (b1) be.push('0.0–' + pad1(t1) + ' s: ' + subj + ' ' + b1.en + '.');
+  if (b2) be.push(pad1(t1) + '–' + pad1(t2) + ' s: ' + subj + ' ' + b2.en + '.');
+  if (b3) be.push(pad1(t2) + '–' + pad1(dur) + ' s: ' + subj + ' ' + b3.en + '.');
+  if (be.length) en.push({tag:'[BEATS]', text:'\n' + be.join('\n')});
+  var ce = [dev, ch, ss, mv, lens].filter(Boolean).map(function(o){ return o.en; });
+  if (ce.length) en.push({tag:'[CAMERA]', text:' ' + ce.join(', ') + '.'});
+  if (au) en.push({tag:'[AUDIO]', text:' ' + au.en + '.' + (au.v === 'dialogue' ? ' Line: "' + ((f.dialogue || '').trim() || '(not filled in)') + '".' : '')});
   if (extra) en.push({tag:'[NOTE]', text:' ' + extra});
   en.push({tag:'[NEGATIVE]', text:' ' + (negText('en') || 'none') + '.', neg:true});
 
@@ -758,34 +799,34 @@ function composeVideo(){
 
 function composeImage(){
   var f = state.fi;
-  var r = G('ratio'), style = G('style');
-  var who = G('who'), face = G('face'), hair = G('hair'), skin = G('skin'), outfit = G('outfit'), acc = G('acc'), ref = G('ref');
-  var place = G('place'), light = G('light'), purpose = G('purpose'), comp = G('comp'), ss = G('shotSize'), lens = G('lens'), ch = G('camHeight');
-  var expr = G('expr'), post = G('post');
+  var r = OV('ratio') || OPT.ratio[0], style = OV('style');
+  var place = OV('place'), light = OV('light'), purpose = OV('purpose'), comp = OV('comp'), ss = OV('shotSize'), lens = OV('lens'), ch = OV('camHeight');
+  var expr = OV('expr'), post = OV('post');
   var extra = (f.extra || '').trim();
-  var refNoteZh = refNote('zh'), refNoteEn = refNote('en');
 
-  var zh = [
-    {tag:'【规格】', text:' 单张静态人像照片，' + r.zh + '，高清输出。'},
-    {tag:'【风格】', text:' ' + style.zh},
-    {tag:'【人物】', text:' ' + who.zh + '，' + face.zh + '，' + hair.zh + '；' + skin.zh + '。身穿' + outfit.zh + '，' + acc.zh + '。' + (ref.zh ? ref.zh : '') + refNoteZh},
-    {tag:'【场景】', text:' ' + place.zh + '。'},
-    {tag:'【光线】', text:' ' + light.zh + '。'},
-    {tag:'【构图】', text:' ' + purpose.zh + '；' + comp.zh + '；' + ss.zh + '，' + lens.zh + '，' + ch.zh + '。'},
-    {tag:'【表情质感】', text:' ' + expr.zh + '；' + post.zh + '。'}
-  ];
+  var zh = [{tag:'【规格】', text:' 单张静态人像照片，' + r.zh + '，高清输出。'}];
+  if (style) zh.push({tag:'【风格】', text:' ' + style.zh});
+  var sz = subjBlock('zh');
+  if (sz) zh.push({tag:'【人物】', text:' ' + sz + (/[。.!！]$/.test(sz) ? '' : '。')});
+  if (place) zh.push({tag:'【场景】', text:' ' + place.zh + '。'});
+  if (light) zh.push({tag:'【光线】', text:' ' + light.zh + '。'});
+  var cz = [purpose, comp, ss, lens, ch].filter(Boolean).map(function(o){ return o.zh; });
+  if (cz.length) zh.push({tag:'【构图】', text:' ' + cz.join('，') + '。'});
+  var mz = [expr, post].filter(Boolean).map(function(o){ return o.zh; });
+  if (mz.length) zh.push({tag:'【表情质感】', text:' ' + mz.join('，') + '。'});
   if (extra) zh.push({tag:'【补充】', text:' ' + extra});
   zh.push({tag:'【负面】', text:' ' + (negText('zh') || '无') + '。', neg:true});
 
-  var en = [
-    {tag:'[SPEC]', text:' A single still portrait photograph, ' + r.en + ', high resolution.'},
-    {tag:'[STYLE]', text:' ' + style.en},
-    {tag:'[SUBJECT]', text:' ' + who.en + ' with ' + face.en + ', ' + hair.en + '; ' + skin.en + '. Wearing ' + outfit.en + ', ' + acc.en + '.' + (ref.en ? ' ' + ref.en : '') + refNoteEn},
-    {tag:'[SETTING]', text:' ' + place.en + '.'},
-    {tag:'[LIGHT]', text:' ' + light.en + '.'},
-    {tag:'[FRAMING]', text:' ' + purpose.en + '; ' + comp.en + '; ' + ss.en + ', ' + lens.en + ', ' + ch.en + '.'},
-    {tag:'[MOOD]', text:' ' + expr.en + '; ' + post.en + '.'}
-  ];
+  var en = [{tag:'[SPEC]', text:' A single still portrait photograph, ' + r.en + ', high resolution.'}];
+  if (style) en.push({tag:'[STYLE]', text:' ' + style.en});
+  var se = subjBlock('en');
+  if (se) en.push({tag:'[SUBJECT]', text:' ' + se + (/[.!?]$/.test(se) ? '' : '.')});
+  if (place) en.push({tag:'[SETTING]', text:' ' + place.en + '.'});
+  if (light) en.push({tag:'[LIGHT]', text:' ' + light.en + '.'});
+  var ce = [purpose, comp, ss, lens, ch].filter(Boolean).map(function(o){ return o.en; });
+  if (ce.length) en.push({tag:'[FRAMING]', text:' ' + ce.join(', ') + '.'});
+  var me = [expr, post].filter(Boolean).map(function(o){ return o.en; });
+  if (me.length) en.push({tag:'[MOOD]', text:' ' + me.join(', ') + '.'});
   if (extra) en.push({tag:'[NOTE]', text:' ' + extra});
   en.push({tag:'[NEGATIVE]', text:' ' + (negText('en') || 'none') + '.', neg:true});
 
@@ -998,14 +1039,20 @@ el.controls.addEventListener('click', function(e){
     return;
   }
   if (b.dataset.k) {
-    var list = OPT[b.dataset.list];
+    var key = b.dataset.k, list = OPT[b.dataset.list];
+    var req = (key === 'dur' || key === 'ratio' || key === 'fps');
+    var picked = null;
     for (var i = 0; i < list.length; i++) {
-      if (String(list[i].v) === b.dataset.v) { f[b.dataset.k] = list[i].v; break; }
+      if (String(list[i].v) === b.dataset.v) { picked = list[i]; break; }
     }
+    if (!picked) return;
+    var isOn = String(f[key]) === String(picked.v);
+    var deselect = (!req && isOn);
+    f[key] = deselect ? '' : picked.v;
     state.presetId = '';
     renderPresets();
     var sib = b.parentNode.children;
-    for (var j = 0; j < sib.length; j++) { sib[j].className = sib[j] === b ? 'chip on' : 'chip'; }
+    for (var j = 0; j < sib.length; j++) { sib[j].className = (!deselect && sib[j] === b) ? 'chip on' : 'chip'; }
     renderOutput();
   }
 });
@@ -1067,10 +1114,12 @@ function persist(){
 }
 
 function titleOf(){
+  var pl = OV('place'), st = OV('style');
+  var ps = pl ? pl.l : '未选场景';
   if (state.mode === 'video') {
-    return G('place').l + ' · ' + state.fv.dur + ' 秒 · ' + G('style').l;
+    return ps + ' · ' + state.fv.dur + ' 秒' + (st ? ' · ' + st.l : '');
   }
-  return G('place').l + ' · 图片 · ' + G('style').l;
+  return ps + ' · 图片' + (st ? ' · ' + st.l : '');
 }
 
 document.getElementById('saveBtn').addEventListener('click', function(){

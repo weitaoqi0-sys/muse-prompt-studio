@@ -171,6 +171,7 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
 .topgear{margin-left:6px}
 @media (max-width:720px){.topgear{margin-left:0;order:5}}
 
+.pchip.pnone{border-style:dashed;color:var(--ink3)}
 .opttip{font-size:12px;color:var(--ink3);line-height:1.65;margin:0 0 12px;padding:8px 10px;border-left:2px solid var(--teal);background:#f2f6f3;border-radius:2px}
 /* 参考图上传 */
 .refupload{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;margin-top:2px}
@@ -211,7 +212,7 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
     <div class="assemble">
       <div class="left">
         <div class="presets">
-          <div class="presets-h"><b>场景预设</b><span>选一个最接近的，参数全部填好</span></div>
+          <div class="presets-h"><b>场景预设</b><span>选一个最接近的填好参数；再点一次取消选中，或点「不用预设 · 清空」</span></div>
           <div class="preset-list" id="presetList"></div>
         </div>
         <div class="opttip">提示：除规格（时长 / 画幅 / 帧率）外，其余选项都可以不选——再点一次已选中的按钮即可取消，取消的项不会写进提示词。上传了参考图时，可以把人物、脸型、发型、服装这几项全部取消，避免和照片冲突。</div>
@@ -891,7 +892,7 @@ function toast(msg){
 }
 
 function renderPresets(){
-  var h = '';
+  var h = '<button type="button" class="pchip pnone" data-preset="__clear">不用预设 · 清空</button>';
   PRESETS.forEach(function(p){
     if (p.mode !== state.mode) return;
     h += '<button type="button" class="pchip' + (state.presetId === p.id ? ' on' : '') + '" data-preset="' + p.id + '">' + p.l + '</button>';
@@ -1008,6 +1009,21 @@ function syncModeButtons(){
 /* =====================================================================
    7) 交互
    ===================================================================== */
+function clearOptional(){
+  var f = F();
+  var base = state.mode === 'video'
+    ? {dur: f.dur || 10, ratio: f.ratio || '9:16', fps: f.fps || 30, neg: negDefault('video')}
+    : {ratio: f.ratio || '3:4', neg: negDefault('image')};
+  SCHEMA[state.mode].forEach(function(sec){
+    sec.rows.forEach(function(row){
+      if (row.k && !(row.k in base)) base[row.k] = '';
+    });
+  });
+  state.presetId = '';
+  if (state.mode === 'video') state.fv = base; else state.fi = base;
+  renderAll();
+}
+
 function applyPreset(p){
   state.mode = p.mode;
   var base = p.mode === 'video' ? defVideo() : defImage();
@@ -1022,7 +1038,23 @@ function applyPreset(p){
 el.presetList.addEventListener('click', function(e){
   var b = e.target.closest('button[data-preset]');
   if (!b) return;
-  for (var i = 0; i < PRESETS.length; i++) { if (PRESETS[i].id === b.dataset.preset) { applyPreset(PRESETS[i]); break; } }
+  if (b.dataset.preset === '__clear') {
+    clearOptional();
+    toast('已清空可选选项，自己点需要的，或只上传参考图');
+    return;
+  }
+  for (var i = 0; i < PRESETS.length; i++) {
+    if (PRESETS[i].id === b.dataset.preset) {
+      if (state.presetId === PRESETS[i].id) {
+        state.presetId = '';
+        renderPresets();
+        toast('已取消预设选中，当前参数保留');
+      } else {
+        applyPreset(PRESETS[i]);
+      }
+      break;
+    }
+  }
 });
 
 el.controls.addEventListener('click', function(e){

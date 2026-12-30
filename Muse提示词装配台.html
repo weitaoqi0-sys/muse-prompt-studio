@@ -171,6 +171,13 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
 .topgear{margin-left:6px}
 @media (max-width:720px){.topgear{margin-left:0;order:5}}
 
+/* 参考图上传 */
+.refupload{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;margin-top:2px}
+.refthumb{width:58px;height:58px;object-fit:cover;border-radius:4px;border:1px solid var(--line);background:#fff;display:block}
+.refmeta{font-size:12px;color:var(--ink3);line-height:1.55;max-width:230px;word-break:break-all}
+.refbtn{min-height:36px}
+.refclear{min-height:36px;color:#a33a1c;border-color:#d9c3b8}
+
 /* toast */
 #toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,10px);background:#14211e;color:#fff;font-size:13px;padding:9px 16px;border-radius:4px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -325,6 +332,8 @@ textarea.free{min-height:58px;resize:vertical;line-height:1.55}
     </div>
   </div>
 </div>
+
+<input type="file" id="refFile" accept="image/*" hidden>
 
 <div id="toast" role="status"></div>
 
@@ -633,7 +642,7 @@ var PRESETS = [
    3) 状态与选区表单
    ===================================================================== */
 var state = {view:'assemble', mode:'video', lang:'zh', fv:defVideo(), fi:defImage(),
-  presetId:'', lib:{q:'', kind:'all', topic:'all', shown:40}, saved:[]};
+  presetId:'', lib:{q:'', kind:'all', topic:'all', shown:40}, saved:[], refImg:{video:null, image:null}};
 
 var SCHEMA = {
   video: [
@@ -643,7 +652,7 @@ var SCHEMA = {
     {n:'02', t:'风格', hint:'只选一个，它决定整条的质感基底', rows:[{k:'style', label:'质感'}]},
     {n:'03', t:'人物', hint:'脸、发型、妆造写死，跨镜才不漂移', rows:[
       {k:'who', label:'人物'}, {k:'face', label:'脸型五官'}, {k:'hair', label:'发型'}, {k:'skin', label:'妆与肤质'},
-      {k:'outfit', label:'服装'}, {k:'acc', label:'配饰'}, {k:'ref', label:'参考图'}
+      {k:'outfit', label:'服装'}, {k:'acc', label:'配饰'}, {type:'ref', label:'参考图'}
     ]},
     {n:'04', t:'场景与光线', hint:'写实只留一个主光源', rows:[{k:'place', label:'场景'}, {k:'light', label:'光线'}]},
     {n:'05', t:'动作分镜', hint:'起、承、合三段动作，自动切成时间码', rows:[
@@ -665,7 +674,7 @@ var SCHEMA = {
     {n:'02', t:'风格', hint:'只选一个，它决定整张的质感基底', rows:[{k:'style', label:'质感'}]},
     {n:'03', t:'人物', rows:[
       {k:'who', label:'人物'}, {k:'face', label:'脸型五官'}, {k:'hair', label:'发型'}, {k:'skin', label:'妆与肤质'},
-      {k:'outfit', label:'服装'}, {k:'acc', label:'配饰'}, {k:'ref', label:'参考图'}
+      {k:'outfit', label:'服装'}, {k:'acc', label:'配饰'}, {type:'ref', label:'参考图'}
     ]},
     {n:'04', t:'场景与光线', rows:[{k:'place', label:'场景'}, {k:'light', label:'光线'}]},
     {n:'05', t:'构图', rows:[
@@ -709,6 +718,7 @@ function composeVideo(){
   var t2 = Math.round(dur * 0.65 * 10) / 10;
   var res = RES[r.v] || '1080×1920';
   var extra = (f.extra || '').trim();
+  var refNoteZh = refNote('zh'), refNoteEn = refNote('en');
 
   var beatsZh = '0.0–' + pad1(t1) + ' 秒：' + b1.zh + '。\n' +
                 pad1(t1) + '–' + pad1(t2) + ' 秒：' + b2.zh + '。\n' +
@@ -720,7 +730,7 @@ function composeVideo(){
   var zh = [
     {tag:'【规格】', text:' ' + d.zh + '，' + r.zh + '，' + res + '，' + fps.zh + '，一镜到底。'},
     {tag:'【风格】', text:' ' + style.zh},
-    {tag:'【人物】', text:' ' + who.zh + '，' + face.zh + '，' + hair.zh + '；' + skin.zh + '。身穿' + outfit.zh + '，' + acc.zh + '。' + (ref.zh ? ref.zh : '')},
+    {tag:'【人物】', text:' ' + who.zh + '，' + face.zh + '，' + hair.zh + '；' + skin.zh + '。身穿' + outfit.zh + '，' + acc.zh + '。' + (ref.zh ? ref.zh : '') + refNoteZh},
     {tag:'【场景】', text:' ' + place.zh + '。'},
     {tag:'【光线】', text:' ' + light.zh + '。'},
     {tag:'【分镜】', text:'\n' + beatsZh},
@@ -733,7 +743,7 @@ function composeVideo(){
   var en = [
     {tag:'[SPEC]', text:' ' + d.en + ', ' + r.en + ', ' + res + ', ' + fps.en + ', one continuous take.'},
     {tag:'[STYLE]', text:' ' + style.en},
-    {tag:'[SUBJECT]', text:' ' + who.en + ' with ' + face.en + ', ' + hair.en + '; ' + skin.en + '. Wearing ' + outfit.en + ', ' + acc.en + '.' + (ref.en ? ' ' + ref.en : '')},
+    {tag:'[SUBJECT]', text:' ' + who.en + ' with ' + face.en + ', ' + hair.en + '; ' + skin.en + '. Wearing ' + outfit.en + ', ' + acc.en + '.' + (ref.en ? ' ' + ref.en : '') + refNoteEn},
     {tag:'[SETTING]', text:' ' + place.en + '.'},
     {tag:'[LIGHT]', text:' ' + light.en + '.'},
     {tag:'[BEATS]', text:'\n' + beatsEn},
@@ -753,11 +763,12 @@ function composeImage(){
   var place = G('place'), light = G('light'), purpose = G('purpose'), comp = G('comp'), ss = G('shotSize'), lens = G('lens'), ch = G('camHeight');
   var expr = G('expr'), post = G('post');
   var extra = (f.extra || '').trim();
+  var refNoteZh = refNote('zh'), refNoteEn = refNote('en');
 
   var zh = [
     {tag:'【规格】', text:' 单张静态人像照片，' + r.zh + '，高清输出。'},
     {tag:'【风格】', text:' ' + style.zh},
-    {tag:'【人物】', text:' ' + who.zh + '，' + face.zh + '，' + hair.zh + '；' + skin.zh + '。身穿' + outfit.zh + '，' + acc.zh + '。' + (ref.zh ? ref.zh : '')},
+    {tag:'【人物】', text:' ' + who.zh + '，' + face.zh + '，' + hair.zh + '；' + skin.zh + '。身穿' + outfit.zh + '，' + acc.zh + '。' + (ref.zh ? ref.zh : '') + refNoteZh},
     {tag:'【场景】', text:' ' + place.zh + '。'},
     {tag:'【光线】', text:' ' + light.zh + '。'},
     {tag:'【构图】', text:' ' + purpose.zh + '；' + comp.zh + '；' + ss.zh + '，' + lens.zh + '，' + ch.zh + '。'},
@@ -769,7 +780,7 @@ function composeImage(){
   var en = [
     {tag:'[SPEC]', text:' A single still portrait photograph, ' + r.en + ', high resolution.'},
     {tag:'[STYLE]', text:' ' + style.en},
-    {tag:'[SUBJECT]', text:' ' + who.en + ' with ' + face.en + ', ' + hair.en + '; ' + skin.en + '. Wearing ' + outfit.en + ', ' + acc.en + '.' + (ref.en ? ' ' + ref.en : '')},
+    {tag:'[SUBJECT]', text:' ' + who.en + ' with ' + face.en + ', ' + hair.en + '; ' + skin.en + '. Wearing ' + outfit.en + ', ' + acc.en + '.' + (ref.en ? ' ' + ref.en : '') + refNoteEn},
     {tag:'[SETTING]', text:' ' + place.en + '.'},
     {tag:'[LIGHT]', text:' ' + light.en + '.'},
     {tag:'[FRAMING]', text:' ' + purpose.en + '; ' + comp.en + '; ' + ss.en + ', ' + lens.en + ', ' + ch.en + '.'},
@@ -841,6 +852,36 @@ function renderPresets(){
   el.presetList.innerHTML = h;
 }
 
+function refUploadHtml(){
+  var im = state.refImg[state.mode];
+  var h = '<div class="refupload">';
+  h += '<button type="button" class="btn primary refbtn" id="refPick">' + (im ? '更换参考图片…' : '选择参考图片…') + '</button>';
+  if (im) {
+    h += (im.thumb ? '<img class="refthumb" src="' + im.thumb + '" alt="参考图预览">' : '') +
+         '<span class="refmeta">' + escHtml(im.name) + '<br>' + im.w + '×' + im.h + ' · ' + Math.max(1, Math.round(im.size / 1024)) + ' KB</span>' +
+         '<button type="button" class="btn refclear" id="refClear">移除</button>';
+  } else {
+    h += '<span class="refmeta">支持 JPG / PNG / WebP。图片只在本机预览，不上传任何服务器；选好后提示词会自动加上"以这张图的人物为准、不换脸"的约束。</span>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function refNote(lang){
+  var im = state.refImg && state.refImg[state.mode];
+  if (!im) return '';
+  if (lang === 'en') {
+    return ' A reference photo of the person is attached (' + im.name + ', ' + im.w + '×' + im.h + '): match the bone structure, facial proportions, eye spacing, brow shape, hair and skin tone of the person in that photo exactly; keep the same identity, do not swap the face.';
+  }
+  return '已附人物参考照片「' + im.name + '」（' + im.w + '×' + im.h + '）：人物骨相、脸型、五官比例、眼距、眉形、发型、肤色一律以这张照片里的人物为准，全程保持同一张脸，不换脸、不漂移。';
+}
+
+var REF_LS = 'musePromptStudio.ref.v1';
+function persistRef(){ try { localStorage.setItem(REF_LS, JSON.stringify(state.refImg)); } catch (e) {} }
+function loadRefImg(){
+  try { var r = localStorage.getItem(REF_LS); if (r) { var o = JSON.parse(r); if (o && o.video) state.refImg.video = o.video; if (o && o.image) state.refImg.image = o.image; } } catch (e) {}
+}
+
 function renderControls(){
   var sch = SCHEMA[state.mode], f = F(), h = '';
   sch.forEach(function(sec){
@@ -856,6 +897,13 @@ function renderControls(){
       } else if (row.type === 'text') {
         h += '<div class="row"><label class="rowlabel" for="fld-' + row.k + '">' + row.label + '</label><div class="opts">' +
              '<input id="fld-' + row.k + '" class="free" type="text" data-text="' + row.k + '" value="' + escAttr(f[row.k] || '') + '" placeholder="' + escAttr(row.ph || '') + '"></div></div>';
+      } else if (row.type === 'ref') {
+        h += '<div class="row"><div class="rowlabel">' + row.label + '</div><div class="opts" style="display:flex;flex-direction:column;align-items:flex-start;gap:8px">' +
+             '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+             OPT.ref.map(function(o){
+               return '<button type="button" class="chip' + (f.ref === o.v ? ' on' : '') + '" data-k="ref" data-list="ref" data-v="' + escAttr(String(o.v)) + '">' + o.l + '</button>';
+             }).join('') +
+             '</div>' + refUploadHtml() + '</div></div>';
       } else if (row.type === 'textarea') {
         h += '<div class="row"><label class="rowlabel" for="fld-' + row.k + '">' + row.label + '</label><div class="opts">' +
              '<textarea id="fld-' + row.k + '" class="free" data-text="' + row.k + '" placeholder="' + escAttr(row.ph || '') + '">' + escHtml(f[row.k] || '') + '</textarea></div></div>';
@@ -933,6 +981,15 @@ el.presetList.addEventListener('click', function(e){
 el.controls.addEventListener('click', function(e){
   var b = e.target.closest('button');
   if (!b) return;
+  if (b.id === 'refPick') { document.getElementById('refFile').click(); return; }
+  if (b.id === 'refClear') {
+    state.refImg[state.mode] = null;
+    F().ref = 'none';
+    persistRef();
+    renderAll();
+    toast('已移除参考图');
+    return;
+  }
   var f = F();
   if (b.dataset.neg) {
     f.neg[b.dataset.neg] = !f.neg[b.dataset.neg];
@@ -1023,6 +1080,7 @@ document.getElementById('saveBtn').addEventListener('click', function(){
     mode: state.mode,
     title: titleOf(),
     f: JSON.parse(JSON.stringify(F())),
+    refImg: state.refImg[state.mode] || null,
     textZh: outputText('zh')
   };
   state.saved.unshift(item);
@@ -1053,6 +1111,39 @@ function renderNotebook(){
   el.nbList.innerHTML = h;
 }
 
+document.getElementById('refFile').addEventListener('change', function(){
+  var file = this.files && this.files[0];
+  this.value = '';
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { toast('请选择图片文件'); return; }
+  var mode = state.mode;
+  var fr = new FileReader();
+  fr.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      var sc = Math.min(1, 220 / Math.max(w, h));
+      var cw = Math.max(1, Math.round(w * sc)), chh = Math.max(1, Math.round(h * sc));
+      var cv = document.createElement('canvas');
+      cv.width = cw; cv.height = chh;
+      var cx = cv.getContext('2d');
+      cx.drawImage(img, 0, 0, cw, chh);
+      var thumb = '';
+      try { thumb = cv.toDataURL('image/jpeg', 0.82); } catch (err) { thumb = ''; }
+      state.refImg[mode] = {name: file.name, size: file.size, w: w, h: h, thumb: thumb};
+      var ff = mode === 'video' ? state.fv : state.fi;
+      if (ff.ref === 'none') ff.ref = 'photo';
+      persistRef();
+      renderAll();
+      toast('已添加参考图：' + file.name);
+    };
+    img.onerror = function(){ toast('这张图片读不出来，换一张试试'); };
+    img.src = fr.result;
+  };
+  fr.onerror = function(){ toast('读取文件失败'); };
+  fr.readAsDataURL(file);
+});
+
 el.nbList.addEventListener('click', function(e){
   var b = e.target.closest('button[data-nb]');
   if (!b) return;
@@ -1066,6 +1157,8 @@ el.nbList.addEventListener('click', function(e){
     for (var k in it.f) { base[k] = it.f[k]; }
     if (!base.neg) base.neg = negDefault(it.mode);
     if (it.mode === 'video') state.fv = base; else state.fi = base;
+    state.refImg[it.mode] = it.refImg || null;
+    persistRef();
     state.presetId = '';
     syncModeButtons();
     switchView('assemble');
@@ -1265,6 +1358,7 @@ document.getElementById('jumpOut').addEventListener('click', function(){
 });
 
 loadSaved();
+loadRefImg();
 renderAll();
 renderLibFilters();
 renderLib();
